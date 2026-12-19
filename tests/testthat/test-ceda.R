@@ -3,17 +3,29 @@ test_that("a missing CEDA key gives a clear error", {
   expect_error(mp_ceda_key(), "CEDA_API_KEY is not set")
 })
 
+
 test_that("requests use bearer auth and send district IDs as an array", {
   req <- mp_ceda_request(
     "agmarknet/prices",
     list(commodity_id = 78, district_id = as.list(522L)),
     key = "secret", pause = 0
   )
-  expect_equal(req$url, "https://api.ceda.ashoka.edu.in/v1/agmarknet/prices")
-  expect_equal(req$headers$Authorization, "Bearer secret")
+
+  expect_equal(
+    req$url,
+    "https://api.ceda.ashoka.edu.in/v1/agmarknet/prices"
+  )
+
+  # Verify authentication using httr2's request configuration.
+  expect_identical(
+    req$auth$bearer_token,
+    "secret"
+  )
+
   json <- jsonlite::toJSON(req$body$data, auto_unbox = TRUE)
   expect_match(json, '"district_id":[522]', fixed = TRUE)
 })
+
 
 test_that("successful responses are unwrapped and 'no data' becomes empty", {
   httr2::local_mocked_responses(fake_ceda())
