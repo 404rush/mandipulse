@@ -7,3 +7,9 @@
 ^_targets$
 ^data$
 ^README\.md$
+^_targets\.yaml$
+^_targets_weekly$
+^pipelines$
+^scripts$
+^reports$
+^_site$

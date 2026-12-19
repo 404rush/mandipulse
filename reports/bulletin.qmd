@@ -1,0 +1,269 @@
+---
+title: "Mandi Pulse weekly bulletin"
+subtitle: "Tomato, onion and potato wholesale prices against their seasonal norms"
+author: "Arush Giri"
+date: today
+date-format: "D MMMM YYYY"
+format:
+  html:
+    embed-resources: true
+    theme: cosmo
+    fontsize: 1rem
+    fig-width: 8.5
+    fig-dpi: 150
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r setup}
+library(mandipulse)
+
+analysis <- "../data/analysis"
+read_csv <- function(name, dates = character()) {
+  path <- file.path(analysis, paste0(name, ".csv"))
+  if (!file.exists(path) || file.size(path) < 5) return(data.frame())
+  df <- utils::read.csv(path, stringsAsFactors = FALSE, na.strings = "")
+  for (d in intersect(dates, names(df))) df[[d]] <- as.Date(df[[d]])
+  df
+}
+
+panel <- mp_load_panel("../data/history/panel_resolved.csv")
+recent <- read_csv("recent_prices", "week")
+latest <- read_csv("latest_prices", c("week", "as_of"))
+breadth <- read_csv("breadth")
+episodes <- read_csv("price_episodes", c("start", "end", "peak_week"))
+arrivals <- read_csv("latest_arrivals", c("week", "as_of"))
+coverage <- read_csv("coverage", c("live_last_date", "history_first_date", "history_last_date"))
+
+pct <- function(x) ifelse(is.na(x), "", sprintf("%+.0f%%", 100 * x))
+rs_kg <- function(x) ifelse(is.na(x), "", sprintf("\u20b9%.1f", x / 100))
+fmt_date <- function(x) ifelse(is.na(x), "", format(x, "%d %b %Y"))
+status_text <- c(
+  ok = "", insufficient_history = "Not enough history yet",
+  no_baseline = "Building baseline", no_data = "No data yet"
+)
+
+as_of <- if (nrow(latest) > 0) max(latest$week, na.rm = TRUE) else NA
+hist_years <- if (nrow(coverage) > 0 && any(!is.na(coverage$history_first_date))) {
+  format(range(c(coverage$history_first_date, coverage$history_last_date), na.rm = TRUE), "%Y")
+} else NULL
+ceda_citation <- paste0(
+  "\u201cCEDA Agri Market Data (CEDA-AMD), ",
+  if (is.null(hist_years)) "2001-2026" else paste(hist_years, collapse = "-"),
+  "\u201d. Centre for Economic Data & Analysis, Ashoka University, ",
+  "https://ceda.ashoka.edu.in/agmarknet"
+)
+wrap <- function(...) paste(strwrap(paste0(...), width = 115), collapse = "\n")
+chart_caption <- paste(
+  wrap("Grey band: normal range (seasonal norm \u00b1 2 robust SD), which widens when the ",
+       "baseline relies on older data. Prices are weekly medians of mandi modal prices."),
+  wrap("Data: Agmarknet via data.gov.in (GODL-India) and CEDA, Ashoka University. ", ceda_citation),
+  sep = "\n"
+)
+logo <- "ceda-logo.png"
+
+n_panels <- function(c) max(1, sum(panel$commodity == c))
+fig_h <- function(c) 1.3 + 2.1 * ceiling(n_panels(c) / 2)
+```
+
+::: {.callout-note appearance="minimal"}
+Latest data: week of **`r if (is.na(as_of)) "none yet" else fmt_date(as_of)`**.
+A market is on **watch** when its price is at least 2 robust standard
+deviations and 15% away from what is normal for that market at this time of
+year, and on **alert** at 3 standard deviations. How this works is explained
+at the end.
+:::
+
+## This week
+
+```{r summary, results = "asis"}
+if (nrow(breadth) == 0) {
+  cat("No readings yet. The bulletin fills in once price history is loaded.\n")
+} else {
+  for (i in seq_len(nrow(breadth))) {
+    b <- breadth[i, ]
+    line <- if (b$current == 0) {
+      "no current readings with enough history to judge."
+    } else {
+      paste0(
+        b$current, " of ", b$markets, " markets reporting. ",
+        if (b$up + b$down == 0) "All within their normal range" else paste0(
+          if (b$up > 0) paste0(b$up, " above normal") else NULL,
+          if (b$up > 0 && b$down > 0) ", " else NULL,
+          if (b$down > 0) paste0(b$down, " below normal") else NULL,
+          " (", b$alerts, " on alert)"
+        ),
+        ". Typical market: ", pct(b$median_pct_vs_norm), " vs its norm.",
+        if (b$low_confidence > 0) paste0(
+          " ", b$low_confidence, " of ", b$current, " readings are low confidence ",
+          "(their baseline predates a gap in the data), so the normal range is wider than usual."
+        ) else ""
+      )
+    }
+    cat("- **", b$commodity, "**: ", line, "\n", sep = "")
+  }
+}
+```
+
+## Markets outside their normal range
+
+```{r flagged}
+flagged <- latest[latest$signal %in% c("watch", "alert") & latest$weeks_since_data <= 2, ]
+if (nrow(flagged) == 0) {
+  knitr::asis_output("No market is outside its normal range this week.")
+} else {
+  knitr::kable(
+    data.frame(
+      Commodity = flagged$commodity,
+      Market = flagged$market,
+      Role = flagged$role,
+      Signal = paste(tools::toTitleCase(flagged$signal), flagged$direction),
+      `Price / kg` = rs_kg(flagged$value),
+      `Normal / kg` = rs_kg(flagged$norm_value),
+      `vs normal` = pct(flagged$pct_vs_norm),
+      z = sprintf("%.1f", flagged$z),
+      Weeks = flagged$run_weeks,
+      Confidence = flagged$confidence,
+      check.names = FALSE
+    ),
+    align = "lllllrrrrl"
+  )
+}
+```
+
+## Price charts
+
+The last two years of weekly prices at each market. Watch and alert weeks are
+marked; the table above lists the current ones.
+
+```{r logo-check, results = "asis"}
+if (!file.exists(logo)) {
+  cat("::: {.callout-warning}\nThe CEDA logo is missing from these charts. Add it as `reports/ceda-logo.png`.\n:::\n")
+}
+```
+
+### Tomato
+
+```{r tomato}
+#| fig-height: !expr fig_h("Tomato")
+mp_draw_with_logo(mp_plot_shocks(recent, panel, "Tomato", caption = chart_caption), logo)
+```
+
+### Onion
+
+```{r onion}
+#| fig-height: !expr fig_h("Onion")
+mp_draw_with_logo(mp_plot_shocks(recent, panel, "Onion", caption = chart_caption), logo)
+```
+
+### Potato
+
+```{r potato}
+#| fig-height: !expr fig_h("Potato")
+mp_draw_with_logo(mp_plot_shocks(recent, panel, "Potato", caption = chart_caption), logo)
+```
+
+## Supply: arrivals at each market
+
+```{r arrivals, results = "asis"}
+ok <- arrivals[arrivals$status %in% "ok", ]
+if (nrow(ok) == 0) {
+  cat("No arrivals history yet. Arrivals come from CEDA's archive, which is loaded separately.\n")
+} else {
+  cat("Arrival volumes come only from CEDA's archive, which is updated monthly at best,",
+      "so this section runs behind the price figures. Latest arrivals week:",
+      fmt_date(max(ok$week)), "\n\n")
+  print(knitr::kable(
+    data.frame(
+      Commodity = ok$commodity,
+      Market = ok$market,
+      `Week of` = fmt_date(ok$week),
+      `Tonnes / day` = sprintf("%.0f", ok$value),
+      `Normal` = sprintf("%.0f", ok$norm_value),
+      `vs normal` = pct(ok$pct_vs_norm),
+      Signal = ifelse(ok$signal == "normal", "normal", paste(ok$signal, ok$direction)),
+      check.names = FALSE
+    ),
+    align = "lllrrrl"
+  ))
+}
+```
+
+## Track record
+
+Past price shocks this method flags in the history, using only data that was
+available at the time. Most recent first.
+
+```{r episodes, results = "asis"}
+if (nrow(episodes) == 0) {
+  cat("No past alert episodes yet.\n")
+} else {
+  top <- utils::head(episodes[order(episodes$start, decreasing = TRUE), ], 15)
+  mk <- paste0(panel$live_market, " (", panel$commodity, ")")
+  print(knitr::kable(
+    data.frame(
+      Market = mk[match(top$series_id, panel$series_id)],
+      Shock = top$direction,
+      From = fmt_date(top$start),
+      Weeks = top$weeks,
+      Peak = fmt_date(top$peak_week),
+      `Peak vs normal` = pct(top$peak_pct_vs_norm),
+      check.names = FALSE
+    ),
+    align = "llllrlr"
+  ))
+}
+```
+
+## Data notes
+
+```{r notes, results = "asis"}
+gaps <- latest[latest$status != "ok" | latest$weeks_since_data > 2, ]
+if (nrow(gaps) > 0) {
+  why <- ifelse(gaps$status != "ok", unname(status_text[gaps$status]),
+                paste0("last reading ", gaps$weeks_since_data, " weeks ago"))
+  cat("Markets without a current reading:\n\n")
+  cat(paste0("- ", gaps$market, " (", gaps$commodity, "): ", why, "\n"), sep = "")
+  cat("\n")
+}
+low <- latest[latest$confidence %in% "low" & latest$weeks_since_data <= 2, ]
+if (nrow(low) > 0) {
+  cat("Low-confidence readings (the baseline relies on older data, for example",
+      "across the gap between CEDA's archive and the live feed):",
+      paste(paste0(low$market, " (", low$commodity, ")"), collapse = ", "), "\n\n")
+}
+missing_live <- coverage[coverage$live_rows == 0, ]
+if (nrow(missing_live) > 0) {
+  cat("No live rows matched for:", paste(missing_live$series_id, collapse = ", "),
+      ". If data.gov.in spells the market differently, update `live_market` in the panel.\n\n")
+}
+```
+
+## How it works
+
+- **Data.** Daily wholesale prices come from Agmarknet through the data.gov.in
+  API, fetched every evening. Long-run history and arrival volumes come from
+  CEDA's Agmarknet archive. Where several varieties or lots trade at a market on
+  one day, their median modal price is used.
+- **Weekly series.** Days are grouped into Monday-to-Sunday weeks. Weeks more
+  than 6 times above or below their neighbours are treated as data entry errors.
+  Gaps of up to 3 weeks are interpolated.
+- **Normal.** A robust STL decomposition of each market's history gives its
+  seasonal pattern and long-run drift. The norm for a week is that seasonal
+  effect plus the market's median level over the previous year (skipping the
+  latest month, so a shock that is building does not raise its own baseline),
+  moved forward by the drift.
+- **Signal.** The distance from the norm is divided by a robust spread (scaled
+  median absolute deviation) to give a z-score. Watch: |z| at least 2; alert:
+  |z| at least 3; both also need a gap of at least 15%.
+- **Confidence** is low when the baseline relies on older data, such as across
+  the gap between CEDA's last update and the start of the live feed.
+
+**Sources.** Agmarknet, Directorate of Marketing and Inspection, Ministry of
+Agriculture and Farmers Welfare, via the Open Government Data Platform India
+(Government Open Data License, India). `r ceda_citation`. CEDA does not endorse
+this analysis.
+
+Code: [github.com/404rush/mandipulse](https://github.com/404rush/mandipulse)

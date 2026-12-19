@@ -9,8 +9,9 @@ on:
 permissions:
   contents: write
 
+# Shared with ceda-refresh and weekly-bulletin so their commits never race.
 concurrency:
-  group: daily-update
+  group: data-commit
   cancel-in-progress: false
 
 jobs:
@@ -40,10 +41,11 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data
+          git add data/raw data/checks data/summary
           if git diff --cached --quiet; then
             echo "No new data today."
           else
             git commit -m "data: daily update $(TZ=Asia/Kolkata date +%F)"
+            git pull --rebase
             git push
           fi

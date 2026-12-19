@@ -6,3 +6,8 @@ _targets/
 *.Rcheck/
 *.tar.gz
 .DS_Store
+_targets_weekly/
+_site/
+reports/*.html
+reports/*_files/
+reports/.quarto/

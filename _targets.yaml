@@ -1,0 +1,6 @@
+main:
+  script: _targets.R
+  store: _targets
+weekly:
+  script: pipelines/weekly.R
+  store: _targets_weekly

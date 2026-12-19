@@ -1,0 +1,60 @@
+name: ceda-refresh
+
+# Downloads price and arrival history from CEDA for the market panel.
+# Run it by hand once (Actions > ceda-refresh > Run workflow). After that it
+# re-downloads on the 6th of each month while the CEDA key is valid; once the
+# key expires it skips with a warning and the saved history stays as it is.
+
+on:
+  workflow_dispatch:
+    inputs:
+      refresh:
+        description: "Download files that are already saved again"
+        type: boolean
+        default: false
+  schedule:
+    - cron: "17 3 6 * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: data-commit
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      CEDA_API_KEY: ${{ secrets.CEDA_API_KEY }}
+      REFRESH: ${{ github.event_name == 'schedule' || inputs.refresh }}
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: |
+            any::nanoparquet
+            local::.
+
+      - name: Download CEDA history
+        run: Rscript scripts/ceda_backfill.R
+
+      - name: Commit history
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/history
+          if git diff --cached --quiet; then
+            echo "No new history."
+          else
+            git commit -m "data: CEDA history $(TZ=Asia/Kolkata date +%F)"
+            git pull --rebase
+            git push
+          fi

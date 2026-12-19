@@ -2,25 +2,25 @@
 
 [![R-CMD-check](https://github.com/404rush/mandipulse/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/404rush/mandipulse/actions/workflows/R-CMD-check.yaml)
 [![daily-update](https://github.com/404rush/mandipulse/actions/workflows/daily-update.yaml/badge.svg)](https://github.com/404rush/mandipulse/actions/workflows/daily-update.yaml)
+[![weekly-bulletin](https://github.com/404rush/mandipulse/actions/workflows/weekly-bulletin.yaml/badge.svg)](https://github.com/404rush/mandipulse/actions/workflows/weekly-bulletin.yaml)
 
 An automated early-warning system for tomato, onion and potato (TOP) price
 shocks in Indian wholesale markets (mandis), built in R.
 
 Tomato, onion and potato make up a small share of India's consumer price
 index, but their prices swing hard enough to move food inflation as a whole.
-Mandi Pulse collects daily wholesale prices from Agmarknet, checks them,
-and keeps a growing history that later phases use to spot shocks early.
+Mandi Pulse collects daily wholesale prices, combines them with two decades
+of history, and flags markets where prices are far from what is normal for
+that time of year.
+
+**Read the latest bulletin: <https://404rush.github.io/mandipulse/>**
 
 ## Status
-
-**Phase 1 (this release): data pipeline.** Every evening a GitHub Action
-fetches the day's TOP prices from the data.gov.in API, cleans and validates
-them, and commits them to this repo as dated Parquet files.
 
 | Phase | What it adds | Status |
 |---|---|---|
 | 1 | Fetch, clean, validate and store daily prices | Done |
-| 2 | Shock detection (STL residuals, arrival drops) and a weekly Quarto bulletin | Planned |
+| 2 | CEDA history, shock detection, weekly Quarto bulletin on GitHub Pages | Done |
 | 3 | Cross-market spillovers (does Lasalgaon lead Azadpur?) and backtested forecasts | Planned |
 | 4 | Shiny dashboard, plumber API, Docker | Planned |
 
@@ -28,55 +28,115 @@ them, and commits them to this repo as dated Parquet files.
 
 ```mermaid
 flowchart LR
-  A[data.gov.in API] --> B[mp_fetch_watchlist]
-  B --> C[mp_clean_prices]
-  C --> D[mp_validate_prices]
-  D --> E[mp_log_checks]
-  D --> F{mp_assert_valid}
-  F -->|pass| G[mp_write_snapshot]
-  G --> H[(data/raw Parquet)]
-  H --> I[mp_daily_summary]
+  subgraph daily [Every evening]
+    A[data.gov.in API] --> B[clean and validate]
+    B --> C[(data/raw)]
+  end
+  subgraph once [Once, then monthly while the key is valid]
+    D[CEDA API] --> E[(data/history)]
+  end
+  subgraph manual [By hand, optional]
+    F[Agmarknet CSV exports] --> G[(data/manual)]
+  end
+  subgraph weekly [Every Monday]
+    C & E & G --> H[weekly series per market]
+    H --> I[shock detection]
+    I --> J[(data/analysis)]
+    J --> K[Quarto bulletin on GitHub Pages]
+  end
 ```
 
-The pipeline is defined with [targets](https://docs.ropensci.org/targets/)
-in `_targets.R`.
+Two [targets](https://docs.ropensci.org/targets/) pipelines, declared in
+`_targets.yaml`: `_targets.R` (daily fetch) and `pipelines/weekly.R`
+(analysis).
 
-* **Fetching** makes one filtered request per commodity, pages through
-  results, and retries with backoff on failures.
-* **Cleaning** normalises field names, squashes stray whitespace, parses
-  dates and prices (including values like `"2,400"`), and removes duplicate
-  rows for the same market, commodity, variety and grade on the same day.
-* **Validation** sorts problems into two levels. Errors (no rows, missing
-  keys, duplicate keys, dates in the future) stop the run. Warnings (missing
-  modal price, prices of zero or less, min above max) are counted and
-  logged, because Agmarknet has these quirks and hiding them would hide
-  information.
-* **Storage** writes one Parquet file per arrival date. Rerunning on the
-  same day merges with what is already saved and keeps the newest row, so
-  the job is safe to retry.
+### Data
 
-## Quick start
+* **Live prices** from data.gov.in, fetched every evening for every mandi
+  that reports tomato, onion or potato. Cleaning normalises names, parses
+  dates and prices (including values like `"2,400"`) and removes duplicates.
+  Validation stops the run on real errors (no rows, missing keys, future
+  dates) and logs known Agmarknet quirks (missing modal price, min above
+  max) to `data/checks/`.
+* **History** from [CEDA](https://ceda.ashoka.edu.in/), Ashoka
+  University: daily prices and arrival volumes back to the early 2000s for a
+  **panel** of major producing and consuming mandis (`inst/extdata/panel.csv`),
+  such as Lasalgaon and Azadpur for onion. Watching both ends of the supply
+  chain is how the government's own early-warning portal works too. Panel
+  names are matched to CEDA's numeric IDs automatically, and every problem
+  is reported at once with the closest names CEDA has.
+* **Manual exports.** CEDA's archive lags months behind, and the live feed
+  only started in December 2026. Agmarknet "Daily Price Report" CSVs dropped
+  into `data/manual/` fill that gap for any market.
 
-```r
-# 1. Install dependencies
-install.packages(c("dplyr", "httr2", "rlang", "tibble", "nanoparquet", "targets"))
+Sources are stitched per market: CEDA up to its last date, then live and
+manual data, never both for the same day. Several varieties or lots at one
+market on one day become their median modal price.
 
-# 2. Add your API key: copy .Renviron.example to .Renviron and fill it in,
-#    then restart R.
+### Shock detection
 
-# 3. Install this package and run the pipeline
-devtools::install()
-targets::tar_make()
+Each market's prices become a weekly series (Monday to Sunday). Weeks more
+than 6 times above or below their neighbours are treated as typing errors,
+and gaps of up to 3 weeks are interpolated. Then, for every week:
 
-# Or use the functions directly
-library(mandipulse)
-raw <- mp_fetch_all(filters = list(commodity = "Onion", "state.keyword" = "Maharashtra"))
-prices <- mp_clean_prices(raw)
-mp_validate_prices(prices)
+1. **Seasonal pattern and drift.** A robust STL decomposition of the
+   market's history gives its typical yearly pattern and long-run drift.
+   Robust fitting stops past crises from becoming part of "normal".
+2. **Baseline.** The median seasonally adjusted price over the previous
+   year, skipping the latest 4 weeks so a shock that is building does not
+   raise its own baseline, moved forward by the drift.
+3. **Signal.** The distance from the norm divided by a robust spread
+   (scaled MAD) gives a z-score. *Watch*: |z| ≥ 2; *alert*: |z| ≥ 3; both
+   also need a gap of at least 15%.
+4. **Stale baselines.** After a gap in the data the last baseline is carried
+   forward, confidence drops to "low", and the spread widens at a rate
+   learned from how much the market's level normally moves in a year.
+
+Apart from the seasonal pattern and drift, only data available at the time
+is used, so the bulletin's **track record** lists alarms the system would
+have raised as events unfolded.
+
+On simulated series with a known answer, the method gives 4.5% watch-or-alert
+weeks when nothing is happening (the theoretical rate for |z| ≥ 2 is 4.6%),
+with or without steady inflation, and flags planted spikes of 2x and crashes
+to 0.4x from their first week. The tests in `tests/testthat/test-shocks.R`
+check this.
+
+## Setup
+
+1. **data.gov.in key.** Add it under **Settings > Secrets and variables >
+   Actions** as `DATA_GOV_IN_API_KEY`.
+2. **CEDA key.** Register at <https://api.ceda.ashoka.edu.in/> (email and a
+   one-time code) and add the key as `CEDA_API_KEY`. Then run
+   **Actions > ceda-refresh > Run workflow** once. It takes about 20 minutes
+   because CEDA allows one request every few seconds, and commits the history
+   to `data/history/`. Keys expire; when one does, the monthly refresh skips
+   with a warning and the saved history stays.
+3. **CEDA logo.** CEDA's terms require its logo on charts made from its data.
+   Download it from CEDA's
+   [API terms page](https://ceda.ashoka.edu.in/api-terms-conditions/) and
+   save it as `reports/ceda-logo.png`.
+4. **GitHub Pages.** Under **Settings > Pages**, set the source to
+   **GitHub Actions**. Then run **Actions > weekly-bulletin > Run workflow**.
+
+Locally, copy `.Renviron.example` to `.Renviron`, fill in the keys and
+restart R:
+
+```sh
+R -e 'devtools::install()'
+R -e 'targets::tar_make()'                                      # daily fetch
+Rscript scripts/ceda_backfill.R                                 # CEDA history
+R -e 'Sys.setenv(TAR_PROJECT = "weekly"); targets::tar_make()'  # analysis
+cd reports && quarto render bulletin.qmd                        # bulletin
 ```
 
-To run the daily job on GitHub, add your key under
-**Settings > Secrets and variables > Actions** as `DATA_GOV_IN_API_KEY`.
+### Changing the panel
+
+Edit `inst/extdata/panel.csv`. `census_state` and `census_district` use
+Census 2011 names, as CEDA does; leave the district blank to search the
+whole state. `live_market` is the name as data.gov.in spells it. After a
+change, run ceda-refresh again; the coverage table in `data/analysis/`
+shows any market whose live name did not match, with suggestions.
 
 ## Tests
 
@@ -84,30 +144,45 @@ To run the daily job on GitHub, add your key under
 devtools::test()
 ```
 
-The tests run offline. API calls are mocked with
-`httr2::local_mocked_responses()`, including a fake server that checks the
-pagination logic, and a fixture file mirrors the real response format.
+Every test runs offline. Both APIs are replaced by fake servers built with
+`httr2::local_mocked_responses()`, covering paging, CEDA's response format
+and its "no data" replies. Shock detection is tested on synthetic series
+where the right answer is known.
 
 ## Repository layout
 
 ```
-R/                  package functions (api, parse, clean, validate, store, summary)
-tests/testthat/     unit tests and fixtures
-_targets.R          the pipeline
-data/raw/           daily Parquet snapshots, one folder per arrival date
-data/checks/        log of every validation run
-data/summary/       daily median prices per commodity
-.github/workflows/  CI checks and the daily update job
+R/                  package functions
+  api.R ceda.R        data.gov.in and CEDA clients
+  clean.R validate.R  cleaning and data checks
+  panel.R             market panel and name-to-ID matching
+  series.R            stitching sources into weekly series
+  shocks.R            seasonal norms, z-scores, signals
+  analysis.R plot.R   episodes, outputs, charts
+tests/testthat/     unit tests, fixtures and fake servers
+_targets.R          daily pipeline
+pipelines/weekly.R  weekly analysis pipeline
+scripts/            CEDA download
+reports/            Quarto bulletin
+data/raw/           daily snapshots, one folder per arrival date
+data/history/       CEDA history for the panel
+data/manual/        Agmarknet CSV exports (optional)
+data/analysis/      weekly output tables
+.github/workflows/  checks, daily fetch, CEDA refresh, weekly bulletin
 ```
 
 ## Data and credits
 
-Price data comes from the Agmarknet portal (Directorate of Marketing and
-Inspection, Ministry of Agriculture and Farmers Welfare) via the
-[Open Government Data Platform India](https://data.gov.in), resource
-"Current Daily Price of Various Commodities from Various Markets (Mandi)",
-under the Government Open Data License, India. Prices are wholesale, in
-rupees per quintal.
+* Agmarknet, Directorate of Marketing and Inspection, Ministry of
+  Agriculture and Farmers Welfare, via the
+  [Open Government Data Platform India](https://data.gov.in), under the
+  Government Open Data License, India.
+* "CEDA Agri Market Data (CEDA-AMD)". Centre for Economic Data & Analysis,
+  Ashoka University, <https://ceda.ashoka.edu.in/agmarknet>. Free for
+  non-commercial use. CEDA does not endorse this project.
+
+Prices are wholesale, in rupees per quintal (shown per kg in the bulletin);
+arrivals are in tonnes.
 
 ## Author
 
