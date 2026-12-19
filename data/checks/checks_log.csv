@@ -1,0 +1,8 @@
+"run_at","check","severity","n_fail","ok"
+"2026-12-19 21:49:36","has_rows","error",0,TRUE
+"2026-12-19 21:49:36","no_missing_keys","error",0,TRUE
+"2026-12-19 21:49:36","unique_keys","error",0,TRUE
+"2026-12-19 21:49:36","no_future_dates","error",0,TRUE
+"2026-12-19 21:49:36","modal_price_known","warn",0,TRUE
+"2026-12-19 21:49:36","prices_positive","warn",0,TRUE
+"2026-12-19 21:49:36","price_order","warn",0,TRUE
