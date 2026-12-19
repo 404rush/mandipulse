@@ -1,0 +1,16 @@
+{
+  "index_name": "9ef84268-d588-465a-a308-a864a43d0070",
+  "title": "Current Daily Price of Various Commodities from Various Markets (Mandi)",
+  "total": 6,
+  "count": 6,
+  "limit": "10",
+  "offset": "0",
+  "records": [
+    {"state": "NCT of Delhi", "district": "Delhi", "market": "Azadpur", "commodity": "Tomato", "variety": "Hybrid", "grade": "FAQ", "arrival_date": "19/12/2026", "min_price": "1200", "max_price": "2400", "modal_price": "1800"},
+    {"state": "NCT of Delhi", "district": "Delhi", "market": "Azadpur", "commodity": "Tomato", "variety": "Hybrid", "grade": "FAQ", "arrival_date": "19/12/2026", "min_price": "1200", "max_price": "2400", "modal_price": "1800"},
+    {"state": "Maharashtra", "district": "Nashik", "market": "Lasalgaon", "commodity": "Onion", "variety": "Red", "grade": "FAQ", "arrival_date": "19/12/2026", "min_price": "1,500", "max_price": "2,950", "modal_price": "2,400"},
+    {"state": "Uttar Pradesh", "district": "Agra", "market": "  Agra ", "commodity": "Potato", "variety": "Desi", "grade": "FAQ", "arrival_date": "19/12/2026", "min_price": "900", "max_price": "1100", "modal_price": "1000"},
+    {"state": "Karnataka", "district": "Kolar", "market": "Kolar", "commodity": "Tomato", "variety": "Local", "grade": "FAQ", "arrival_date": "18/12/2026", "min_price": "1600", "max_price": "1000", "modal_price": "1300"},
+    {"state": "Kerala", "district": "Ernakulam", "market": "Aluva", "commodity": "Banana", "variety": "Nendra", "grade": "FAQ", "arrival_date": "19/12/2026", "min_price": "4000", "max_price": "4500", "modal_price": ""}
+  ]
+}

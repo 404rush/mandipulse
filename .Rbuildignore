@@ -1,0 +1,9 @@
+^.*\.Rproj$
+^\.Rproj\.user$
+^\.github$
+^\.Renviron\.example$
+^LICENSE\.md$
+^_targets\.R$
+^_targets$
+^data$
+^README\.md$

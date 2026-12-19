@@ -1,0 +1,33 @@
+Package: mandipulse
+Title: Early Warning for Tomato, Onion and Potato Price Shocks in Indian Mandis
+Version: 0.1.0
+Authors@R:
+    person("Arush", "Giri", email = "rush.outward120@passinbox.com", role = c("aut", "cre"))
+Description: Fetches daily wholesale prices for tomato, onion and potato from
+    the Agmarknet dataset on the Open Government Data Platform India
+    (data.gov.in), cleans and validates them, and stores them as dated
+    Parquet snapshots so that a price history builds up over time. Later
+    phases add shock detection, cross-market spillover analysis and
+    forecasting.
+License: MIT + file LICENSE
+URL: https://github.com/404rush/mandipulse
+BugReports: https://github.com/404rush/mandipulse/issues
+Encoding: UTF-8
+Depends:
+    R (>= 4.1.0)
+Imports:
+    dplyr (>= 1.1.0),
+    httr2 (>= 1.0.0),
+    rlang,
+    stats,
+    tibble,
+    utils
+Suggests:
+    jsonlite,
+    nanoparquet,
+    targets,
+    testthat (>= 3.0.0),
+    withr
+Config/testthat/edition: 3
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 7.3.2
