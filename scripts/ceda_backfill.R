@@ -21,7 +21,6 @@ if (!nzchar(Sys.getenv("CEDA_API_KEY"))) {
 refresh <- tolower(Sys.getenv("REFRESH", "false")) == "true"
 resolved_path <- "data/history/panel_resolved.csv"
 panel <- mp_panel()
-panel_cols <- names(panel)
 
 expired <- function(e) {
   warn(paste0("CEDA rejected the API key (HTTP ", httr2::resp_status(e$resp),
@@ -31,11 +30,10 @@ expired <- function(e) {
 
 tryCatch(
   {
-    resolved <- if (file.exists(resolved_path)) mp_load_panel(resolved_path) else NULL
-    same_panel <- !is.null(resolved) &&
-      isTRUE(all.equal(as.data.frame(resolved[panel_cols]), as.data.frame(panel),
-                       check.attributes = FALSE))
-    if (!same_panel) {
+    # Only ask CEDA to match names again if a CEDA-facing column changed;
+    # edits to the live market names need no CEDA call.
+    resolved <- mp_load_panel(resolved_path, panel)
+    if (!"market_id" %in% names(resolved) || anyNA(resolved$market_id)) {
       message("Matching panel names to CEDA IDs...")
       resolved <- mp_resolve_panel(panel)
       dir.create(dirname(resolved_path), recursive = TRUE, showWarnings = FALSE)

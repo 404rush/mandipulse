@@ -41,6 +41,85 @@ mp_shock_episodes <- function(shocks) {
     dplyr::arrange(dplyr::desc(.data$start))
 }
 
+#' Widely reported price crises, for checking the detector
+#'
+#' Approximate months of national tomato, onion and potato price spikes
+#' that were widely reported in the news. Edit
+#' `inst/extdata/known_events.csv` to add more.
+#'
+#' @param path CSV file with `commodity`, `from`, `to` and `note`.
+#' @return A tibble.
+#' @export
+mp_known_events <- function(path = system.file("extdata", "known_events.csv",
+                                               package = "mandipulse")) {
+  ev <- tibble::as_tibble(utils::read.csv(path, stringsAsFactors = FALSE))
+  ev$from <- as.Date(ev$from)
+  ev$to <- as.Date(ev$to)
+  ev
+}
+
+#' How well each spike threshold catches known crises
+#'
+#' For each threshold, counts the share of market-level cases of known
+#' crises (one per crisis and market of that commodity) that reach the
+#' threshold, how many weeks after the crisis began they first do, and how
+#' often the threshold is crossed outside any crisis (false alarms). Weeks
+#' from two weeks before to four weeks after each crisis are left out of the
+#' false-alarm count. Only upward moves of at least `min_pct` count.
+#'
+#' The defaults of [mp_detect_shocks()] were chosen with this table, so
+#' these figures are in-sample: they show the trade-off, not a promise about
+#' the next crisis.
+#'
+#' @param shocks Output of [mp_detect_shocks()] with default labels.
+#' @param panel Output of [mp_load_panel()].
+#' @param events Output of [mp_known_events()].
+#' @param thresholds z-score thresholds to compare.
+#' @param min_pct Smallest distance from the norm that counts.
+#' @param since Ignore weeks before this date (early years are sparse).
+#' @return One row per threshold.
+#' @export
+mp_event_check <- function(shocks, panel, events = mp_known_events(),
+                           thresholds = c(1.5, 1.75, 2, 2.25, 2.5, 3),
+                           min_pct = 0.15, since = "2008-01-01") {
+  s <- shocks[shocks$status %in% "ok" & !is.na(shocks$z) &
+                shocks$week >= as.Date(since), ]
+  s$commodity <- panel$commodity[match(s$series_id, panel$series_id)]
+  case <- rep(NA_character_, nrow(s))
+  start <- rep(as.Date(NA), nrow(s))
+  quiet <- rep(TRUE, nrow(s))
+  for (i in seq_len(nrow(events))) {
+    e <- events[i, ]
+    same <- s$commodity == e$commodity
+    during <- same & s$week >= e$from - 14 & s$week <= e$to
+    case[during] <- paste(i, s$series_id[during])
+    start[during] <- e$from
+    quiet[same & s$week >= e$from - 14 & s$week <= e$to + 28] <- FALSE
+  }
+  big <- s$pct_vs_norm >= min_pct
+  rows <- lapply(thresholds, function(th) {
+    flag <- s$z >= th & big
+    idx <- which(!is.na(case))
+    by_case <- split(idx, case[idx])
+    caught <- vapply(by_case, function(ix) any(flag[ix]), logical(1))
+    delay <- vapply(by_case, function(ix) {
+      f <- ix[flag[ix]]
+      if (length(f) == 0) NA_real_ else as.numeric(s$week[f[1]] - start[f[1]]) / 7
+    }, numeric(1))
+    qf <- flag[quiet]
+    starts <- sum(diff(c(FALSE, qf)) == 1)
+    tibble::tibble(
+      z_threshold = th,
+      cases = length(by_case),
+      share_caught = mean(caught),
+      median_weeks_after_start = stats::median(delay, na.rm = TRUE),
+      false_alarm_weeks_pct = 100 * mean(qf),
+      false_alarms_per_market_year = starts / (sum(quiet) / 52)
+    )
+  })
+  dplyr::bind_rows(rows)
+}
+
 #' Write the weekly analysis outputs
 #'
 #' Only small tables are saved, so the repository does not grow by megabytes

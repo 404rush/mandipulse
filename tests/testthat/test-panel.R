@@ -14,6 +14,24 @@ test_that("duplicate series IDs are rejected", {
   expect_error(mp_panel(path), "Duplicate series_id")
 })
 
+test_that("saved CEDA IDs are reused unless a CEDA-facing column changed", {
+  path <- withr::local_tempfile(fileext = ".csv")
+  resolved <- small_panel()
+  resolved$census_state_id <- 27L
+  resolved$census_district_id <- 516L
+  resolved$ceda_district_name <- "Nashik"
+  resolved$market_id <- 101:104
+  resolved$ceda_market_name <- resolved$ceda_market
+  utils::write.csv(resolved, path, row.names = FALSE, na = "")
+
+  now <- small_panel()
+  now$live_market[2] <- "Pimpalgaon Baswant" # live name only: IDs kept
+  now$ceda_market[3] <- "Kolar Main"         # CEDA name: must re-resolve
+  loaded <- mp_load_panel(path, now)
+  expect_equal(loaded$live_market[2], "Pimpalgaon Baswant")
+  expect_equal(loaded$market_id, c(101L, 102L, NA, 104L))
+})
+
 test_that("coverage shows matches and suggests near-miss market names", {
   live <- tibble::tibble(
     state = c("Maharashtra", "Maharashtra", "Karnataka"),

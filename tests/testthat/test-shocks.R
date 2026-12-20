@@ -16,7 +16,7 @@ test_that("short histories get no profile and are marked as such", {
 })
 
 test_that("a quiet series raises almost no alerts", {
-  s <- mp_detect_shocks(synth_weekly(seed = 2))
+  s <- mp_detect_shocks(synth_weekly(seed = 2), watch = 2, alert = 3)
   ok <- s[s$status == "ok", ]
   expect_lt(mean(ok$signal == "alert"), 0.01)
   expect_lt(mean(ok$signal != "normal"), 0.06)
@@ -96,7 +96,7 @@ test_that("latest status covers every panel series and breadth counts current on
     commodity = c("Tomato", "Tomato", "Onion", "Onion"),
     role = "producer", live_market = c("A", "B", "C", "D")
   )
-  latest <- mp_latest_status(mp_detect_shocks(w), panel)
+  latest <- mp_latest_status(mp_detect_shocks(w, watch = 2, alert = 3), panel)
   expect_equal(nrow(latest), 4)
   expect_equal(latest$status[latest$series_id == "onion_missing"], "no_data")
   expect_gt(latest$weeks_since_data[latest$series_id == "onion_a"], 100)

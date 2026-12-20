@@ -12,8 +12,8 @@ mp_detect_shocks(
   level_skip = 4,
   min_level_obs = 13,
   high_conf_obs = 26,
-  watch = 2,
-  alert = 3,
+  watch = 1.5,
+  alert = 2.25,
   min_pct = 0.15
 )
 }
@@ -31,7 +31,7 @@ mp_detect_shocks(
 
 \item{high_conf_obs}{Observations needed for "high" confidence.}
 
-\item{watch, alert}{z-score thresholds.}
+\item{watch, alert}{z-score thresholds (see step 4).}
 
 \item{min_pct}{Smallest relative distance from the norm that can be
 flagged.}
@@ -61,6 +61,12 @@ from the norm divided by a robust spread (scaled MAD) of past
 distances.
 \item A week is \code{watch} when |z| >= \code{watch} and the price is at least
 \code{min_pct} away from the norm, and \code{alert} when |z| >= \code{alert} as well.
+Onion, tomato and potato prices are heavy-tailed, so the textbook
+2 and 3 miss most real crises. The defaults (1.5 and 2.25) were
+chosen by checking widely reported crises since 2008 with
+\code{\link[=mp_event_check]{mp_event_check()}}: watch caught about 80\% of market-level cases
+about a week in, and alert gives a false alarm roughly once in five
+years per market.
 The percentage rule stops very stable series from raising alarms over
 small moves.
 }

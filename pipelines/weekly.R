@@ -29,6 +29,7 @@ list(
   tar_target(latest_prices, mp_latest_status(price_shocks, panel)),
   tar_target(breadth, mp_breadth(latest_prices)),
   tar_target(price_episodes, mp_shock_episodes(price_shocks)),
+  tar_target(event_check, mp_event_check(price_shocks, panel)),
 
   # Arrivals (CEDA only, so they lag behind prices)
   tar_target(daily_arrivals, mp_arrivals_daily(panel, history_arrivals)),
@@ -55,6 +56,7 @@ list(
       latest_prices = latest_prices,
       breadth = breadth,
       price_episodes = price_episodes,
+      event_check = event_check,
       latest_arrivals = latest_arrivals,
       coverage = coverage
     ), dir = "data/analysis"),

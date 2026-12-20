@@ -24,9 +24,12 @@ mp_plot_shocks <- function(shocks, panel, commodity, weeks = 104, caption = NULL
   d$label <- factor(lab[match(d$series_id, panel$series_id)],
                     levels = unique(lab[panel$series_id %in% ids]))
   per_kg <- function(x) x / 100
+  observed <- d[!is.na(d$value), ]
+  latest <- observed[stats::ave(as.numeric(observed$week), observed$series_id, FUN = max) ==
+                       as.numeric(observed$week), ]
   flagged <- d[d$signal %in% c("watch", "alert"), ]
   flagged$signal <- factor(flagged$signal, levels = c("watch", "alert"),
-                           labels = c("Watch (|z| \u2265 2)", "Alert (|z| \u2265 3)"))
+                           labels = c("Watch", "Alert"))
 
   ggplot2::ggplot(d, ggplot2::aes(x = .data$week)) +
     ggplot2::geom_ribbon(
@@ -37,6 +40,9 @@ mp_plot_shocks <- function(shocks, panel, commodity, weeks = 104, caption = NULL
                        colour = "#8c8c8c", linetype = "22", linewidth = 0.45, na.rm = TRUE) +
     ggplot2::geom_line(ggplot2::aes(y = per_kg(.data$value)),
                        colour = "#257de0", linewidth = 0.7, na.rm = TRUE) +
+    # The latest reading, visible even when it is a single week after a gap.
+    ggplot2::geom_point(data = latest, ggplot2::aes(y = per_kg(.data$value)),
+                        colour = "#257de0", size = 1.9) +
     ggplot2::geom_point(
       data = flagged,
       ggplot2::aes(y = per_kg(.data$value), fill = .data$signal, size = .data$signal),
@@ -60,7 +66,7 @@ mp_plot_shocks <- function(shocks, panel, commodity, weeks = 104, caption = NULL
       legend.justification = "left",
       legend.text = ggplot2::element_text(colour = "#191919", size = 9),
       plot.caption = ggplot2::element_text(colour = "#666666", size = 7.5, hjust = 0,
-                                           margin = ggplot2::margin(t = 8, r = 90)),
+                                           margin = ggplot2::margin(t = 8, r = 130)),
       plot.caption.position = "plot",
       panel.spacing = ggplot2::unit(14, "pt")
     )
@@ -72,22 +78,36 @@ mp_plot_shocks <- function(shocks, panel, commodity, weeks = 104, caption = NULL
 #' from its data. If the logo file is missing, the plot is drawn without it
 #' and a warning names the file to add.
 #'
+#' Blank margins around the logo are trimmed first (many logos are padded
+#' into a square), then it is scaled to fit `max_width` by `max_height`
+#' without distortion, so it sits in the caption band instead of covering
+#' the chart.
+#'
 #' @param plot A ggplot object.
 #' @param logo Path to a PNG logo.
-#' @param width Logo width in inches.
+#' @param max_width,max_height Largest logo size in inches.
 #' @return The plot, invisibly.
 #' @export
-mp_draw_with_logo <- function(plot, logo = "ceda-logo.png", width = 0.85) {
+mp_draw_with_logo <- function(plot, logo = "ceda-logo.png", max_width = 1.7,
+                              max_height = 0.45) {
   if (is.null(plot)) return(invisible(NULL))
   print(plot)
   if (file.exists(logo)) {
     rlang::check_installed("png")
-    img <- png::readPNG(logo)
+    img <- trim_image(png::readPNG(logo))
+    aspect <- nrow(img) / ncol(img)
+    w <- max_width
+    h <- w * aspect
+    if (h > max_height) {
+      h <- max_height
+      w <- h / aspect
+    }
     grid::grid.raster(
       img,
       x = grid::unit(1, "npc") - grid::unit(6, "pt"),
-      y = grid::unit(6, "pt"),
-      width = grid::unit(width, "in"),
+      y = grid::unit(8, "pt"),
+      width = grid::unit(w, "in"),
+      height = grid::unit(h, "in"),
       just = c("right", "bottom")
     )
   } else {
@@ -95,4 +115,17 @@ mp_draw_with_logo <- function(plot, logo = "ceda-logo.png", width = 0.85) {
             call. = FALSE)
   }
   invisible(plot)
+}
+
+# Crop rows and columns that are blank (near-white or transparent).
+trim_image <- function(img, threshold = 0.95) {
+  if (length(dim(img)) == 2) img <- array(img, c(dim(img), 1))
+  channels <- dim(img)[3]
+  colour <- img[, , seq_len(min(3, channels)), drop = FALSE]
+  ink <- apply(colour, c(1, 2), min) < threshold
+  if (channels %in% c(2, 4)) ink <- ink & img[, , channels] > 0.05
+  rows <- which(rowSums(ink) > 0)
+  cols <- which(colSums(ink) > 0)
+  if (length(rows) == 0 || length(cols) == 0) return(img)
+  img[min(rows):max(rows), min(cols):max(cols), , drop = FALSE]
 }

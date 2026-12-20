@@ -10,7 +10,14 @@ test_that("requests use bearer auth and send district IDs as an array", {
     key = "secret", pause = 0
   )
   expect_equal(req$url, "https://api.ceda.ashoka.edu.in/v1/agmarknet/prices")
-  expect_equal(req$headers$Authorization, "Bearer secret")
+  # httr2 >= 1.1 stores the Authorization header as a secret, readable only
+  # through req_get_headers(); older versions keep it as plain text.
+  auth <- if (exists("req_get_headers", asNamespace("httr2"))) {
+    httr2::req_get_headers(req, "reveal")$Authorization
+  } else {
+    req$headers$Authorization
+  }
+  expect_equal(auth, "Bearer secret")
   json <- jsonlite::toJSON(req$body$data, auto_unbox = TRUE)
   expect_match(json, '"district_id":[522]', fixed = TRUE)
 })

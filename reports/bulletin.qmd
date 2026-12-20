@@ -55,9 +55,9 @@ ceda_citation <- paste0(
   "\u201d. Centre for Economic Data & Analysis, Ashoka University, ",
   "https://ceda.ashoka.edu.in/agmarknet"
 )
-wrap <- function(...) paste(strwrap(paste0(...), width = 115), collapse = "\n")
+wrap <- function(...) paste(strwrap(paste0(...), width = 105), collapse = "\n")
 chart_caption <- paste(
-  wrap("Grey band: normal range (seasonal norm \u00b1 2 robust SD), which widens when the ",
+  wrap("Grey band: normal range (seasonal norm \u00b1 1.5 robust SD), which widens when the ",
        "baseline relies on older data. Prices are weekly medians of mandi modal prices."),
   wrap("Data: Agmarknet via data.gov.in (GODL-India) and CEDA, Ashoka University. ", ceda_citation),
   sep = "\n"
@@ -70,10 +70,10 @@ fig_h <- function(c) 1.3 + 2.1 * ceiling(n_panels(c) / 2)
 
 ::: {.callout-note appearance="minimal"}
 Latest data: week of **`r if (is.na(as_of)) "none yet" else fmt_date(as_of)`**.
-A market is on **watch** when its price is at least 2 robust standard
+A market is on **watch** when its price is at least 1.5 robust standard
 deviations and 15% away from what is normal for that market at this time of
-year, and on **alert** at 3 standard deviations. How this works is explained
-at the end.
+year, and on **alert** at 2.25. How this works, and how often it caught past
+crises, is explained at the end.
 :::
 
 ## This week
@@ -256,10 +256,32 @@ if (nrow(missing_live) > 0) {
   latest month, so a shock that is building does not raise its own baseline),
   moved forward by the drift.
 - **Signal.** The distance from the norm is divided by a robust spread (scaled
-  median absolute deviation) to give a z-score. Watch: |z| at least 2; alert:
-  |z| at least 3; both also need a gap of at least 15%.
+  median absolute deviation) to give a z-score. Watch: |z| at least 1.5;
+  alert: |z| at least 2.25; both also need a gap of at least 15%.
 - **Confidence** is low when the baseline relies on older data, such as across
   the gap between CEDA's last update and the start of the live feed.
+
+```{r calibration, results = "asis"}
+check <- read_csv("event_check")
+if (nrow(check) > 0) {
+  wch <- check[check$z_threshold == 1.5, ]
+  alr <- check[check$z_threshold == 2.25, ]
+  if (nrow(wch) == 1 && nrow(alr) == 1) {
+    cat(
+      "**How often it works.** Checked against ", nrow(read.csv(system.file("extdata", "known_events.csv", package = "mandipulse"))),
+      " widely reported onion, tomato and potato crises since 2008 (", wch$cases,
+      " market-level cases), the watch level was reached in ",
+      round(100 * wch$share_caught), "% of cases, typically ",
+      round(wch$median_weeks_after_start, 1), " weeks after the crisis began, and the alert level in ",
+      round(100 * alr$share_caught), "%. Outside those crises, alerts fire about once every ",
+      round(1 / max(alr$false_alarms_per_market_year, 1e-9), 1),
+      " years per market. These thresholds were chosen using the same crises, so treat this as ",
+      "a description of the trade-off rather than a forecast of future accuracy.\n",
+      sep = ""
+    )
+  }
+}
+```
 
 **Sources.** Agmarknet, Directorate of Marketing and Inspection, Ministry of
 Agriculture and Farmers Welfare, via the Open Government Data Platform India

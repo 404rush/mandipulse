@@ -4,14 +4,19 @@
 \alias{mp_draw_with_logo}
 \title{Draw a plot with a logo in its bottom-right corner}
 \usage{
-mp_draw_with_logo(plot, logo = "ceda-logo.png", width = 0.85)
+mp_draw_with_logo(
+  plot,
+  logo = "ceda-logo.png",
+  max_width = 1.7,
+  max_height = 0.45
+)
 }
 \arguments{
 \item{plot}{A ggplot object.}
 
 \item{logo}{Path to a PNG logo.}
 
-\item{width}{Logo width in inches.}
+\item{max_width, max_height}{Largest logo size in inches.}
 }
 \value{
 The plot, invisibly.
@@ -20,4 +25,10 @@ The plot, invisibly.
 CEDA's terms ask for its logo at the bottom right of any visual made
 from its data. If the logo file is missing, the plot is drawn without it
 and a warning names the file to add.
+}
+\details{
+Blank margins around the logo are trimmed first (many logos are padded
+into a square), then it is scaled to fit \code{max_width} by \code{max_height}
+without distortion, so it sits in the caption band instead of covering
+the chart.
 }

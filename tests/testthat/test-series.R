@@ -33,6 +33,18 @@ test_that("live data alone works and name matching ignores case and spaces", {
   expect_equal(d$series_id, "tomato_kolar")
 })
 
+test_that("'APMC' before or after a live market name is ignored, sub-yards are not", {
+  live <- tibble::tibble(
+    state = c("Maharashtra", "Karnataka", "Maharashtra"),
+    market = c("APMC Lasalgaon", "Kolar APMC", "Lasalgaon(Niphad)"),
+    commodity = c("Onion", "Tomato", "Onion"),
+    arrival_date = as.Date("2026-12-19"), modal_price = c(2400, 1300, 9999)
+  )
+  d <- mp_series_daily(panel_two(), live = live)
+  expect_equal(sort(d$series_id), c("onion_lasalgaon", "tomato_kolar"))
+  expect_equal(d$modal_price[d$series_id == "onion_lasalgaon"], 2400)
+})
+
 test_that("non-positive and missing prices are dropped", {
   history <- tibble::tibble(series_id = "tomato_kolar",
                             date = as.Date(c("2020-01-01", "2020-01-02", "2020-01-03")),

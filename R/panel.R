@@ -31,17 +31,31 @@ mp_panel <- function(path = system.file("extdata", "panel.csv", package = "mandi
   panel
 }
 
-#' Load the resolved panel if it exists, otherwise the plain one
+#' The current panel, with CEDA IDs where they are still valid
+#'
+#' Starts from the panel file, so edits such as a corrected `live_market`
+#' take effect at once, then adds the IDs saved by [mp_resolve_panel()] for
+#' every series whose CEDA-facing columns (commodity, Census state and
+#' district, CEDA market name) have not changed since. Series that changed
+#' get missing IDs until they are resolved again.
 #'
 #' @param resolved_path Where [mp_resolve_panel()] output is saved.
+#' @param panel The current panel.
 #' @return A tibble.
 #' @export
-mp_load_panel <- function(resolved_path = "data/history/panel_resolved.csv") {
-  if (file.exists(resolved_path)) {
-    return(tibble::as_tibble(utils::read.csv(resolved_path, stringsAsFactors = FALSE,
-                                             na.strings = c("", "NA"))))
-  }
-  mp_panel()
+mp_load_panel <- function(resolved_path = "data/history/panel_resolved.csv",
+                          panel = mp_panel()) {
+  if (!file.exists(resolved_path)) return(panel)
+  resolved <- tibble::as_tibble(utils::read.csv(resolved_path, stringsAsFactors = FALSE,
+                                                na.strings = c("", "NA")))
+  ceda_cols <- c("series_id", "ceda_commodity_id", "census_state",
+                 "census_district", "ceda_market")
+  id_cols <- c("census_state_id", "census_district_id", "ceda_district_name",
+               "market_id", "ceda_market_name")
+  if (!all(c(ceda_cols, id_cols) %in% names(resolved))) return(panel)
+  sig <- function(df) do.call(paste, c(lapply(df[ceda_cols], as.character), sep = "|"))
+  still_valid <- resolved[sig(resolved) %in% sig(panel), c("series_id", id_cols)]
+  dplyr::left_join(panel, still_valid, by = "series_id")
 }
 
 #' Match panel names to CEDA's numeric IDs
@@ -156,18 +170,18 @@ mp_resolve_panel <- function(panel, geographies = mp_ceda_geographies(),
 #' @export
 mp_panel_coverage <- function(panel, live = tibble::tibble(), history = tibble::tibble()) {
   live_keys <- if (nrow(live) > 0) {
-    paste(norm_key(live$commodity), norm_key(live$state), norm_key(live$market))
+    paste(norm_key(live$commodity), norm_key(live$state), market_key(live$market))
   } else character()
 
   rows <- lapply(seq_len(nrow(panel)), function(i) {
     p <- panel[i, ]
-    key <- paste(norm_key(p$commodity), norm_key(p$live_state), norm_key(p$live_market))
+    key <- paste(norm_key(p$commodity), norm_key(p$live_state), market_key(p$live_market))
     hit <- live_keys == key
     cand <- character()
     if (nrow(live) > 0) {
       same <- norm_key(live$state) == norm_key(p$live_state) &
         norm_key(live$commodity) == norm_key(p$commodity) &
-        grepl(norm_key(p$live_market), norm_key(live$market), fixed = TRUE)
+        grepl(market_key(p$live_market), market_key(live$market), fixed = TRUE)
       cand <- setdiff(unique(live$market[same]), live$market[hit])
     }
     h <- if (nrow(history) > 0 && "series_id" %in% names(history)) {
@@ -187,6 +201,10 @@ mp_panel_coverage <- function(panel, live = tibble::tibble(), history = tibble::
 }
 
 norm_key <- function(x) gsub("[^a-z0-9]", "", tolower(x))
+
+# Market names for matching: as norm_key(), but without the word "APMC",
+# which data.gov.in adds before or after some names.
+market_key <- function(x) norm_key(gsub("\\bapmc\\b", "", tolower(x)))
 
 match_name <- function(target, names) {
   exact <- which(norm_key(names) == norm_key(target))

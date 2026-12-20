@@ -2,16 +2,25 @@
 % Please edit documentation in R/panel.R
 \name{mp_load_panel}
 \alias{mp_load_panel}
-\title{Load the resolved panel if it exists, otherwise the plain one}
+\title{The current panel, with CEDA IDs where they are still valid}
 \usage{
-mp_load_panel(resolved_path = "data/history/panel_resolved.csv")
+mp_load_panel(
+  resolved_path = "data/history/panel_resolved.csv",
+  panel = mp_panel()
+)
 }
 \arguments{
 \item{resolved_path}{Where \code{\link[=mp_resolve_panel]{mp_resolve_panel()}} output is saved.}
+
+\item{panel}{The current panel.}
 }
 \value{
 A tibble.
 }
 \description{
-Load the resolved panel if it exists, otherwise the plain one
+Starts from the panel file, so edits such as a corrected \code{live_market}
+take effect at once, then adds the IDs saved by \code{\link[=mp_resolve_panel]{mp_resolve_panel()}} for
+every series whose CEDA-facing columns (commodity, Census state and
+district, CEDA market name) have not changed since. Series that changed
+get missing IDs until they are resolved again.
 }

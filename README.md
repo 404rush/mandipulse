@@ -86,8 +86,9 @@ and gaps of up to 3 weeks are interpolated. Then, for every week:
    year, skipping the latest 4 weeks so a shock that is building does not
    raise its own baseline, moved forward by the drift.
 3. **Signal.** The distance from the norm divided by a robust spread
-   (scaled MAD) gives a z-score. *Watch*: |z| ≥ 2; *alert*: |z| ≥ 3; both
-   also need a gap of at least 15%.
+   (scaled MAD) gives a z-score. *Watch*: |z| ≥ 1.5; *alert*: |z| ≥ 2.25;
+   both also need a gap of at least 15%. See *Calibration* below for why
+   not the textbook 2 and 3.
 4. **Stale baselines.** After a gap in the data the last baseline is carried
    forward, confidence drops to "low", and the spread widens at a rate
    learned from how much the market's level normally moves in a year.
@@ -96,11 +97,32 @@ Apart from the seasonal pattern and drift, only data available at the time
 is used, so the bulletin's **track record** lists alarms the system would
 have raised as events unfolded.
 
-On simulated series with a known answer, the method gives 4.5% watch-or-alert
-weeks when nothing is happening (the theoretical rate for |z| ≥ 2 is 4.6%),
-with or without steady inflation, and flags planted spikes of 2x and crashes
-to 0.4x from their first week. The tests in `tests/testthat/test-shocks.R`
-check this.
+### Calibration
+
+**On simulated series** with a known answer, |z| ≥ 2 is crossed in 4.5% of
+quiet weeks (the theoretical rate is 4.6%), with or without steady
+inflation, and planted spikes of 2x and crashes to 0.4x are flagged from
+their first week. The tests in `tests/testthat/test-shocks.R` check this.
+
+**On real prices** the textbook thresholds are too strict. Onion, tomato and
+potato prices wander 40 to 60% either side of their seasonal norm even in calm years,
+so z = 3 caught only 15% of real crises. `mp_event_check()` scores each
+threshold against 9 widely reported crises since 2008
+(`inst/extdata/known_events.csv`, 39 market-level cases) using the CEDA
+history:
+
+| Spike threshold | Cases caught | Median weeks after start | False alarms per market per year |
+|---|---|---|---|
+| z ≥ 1.5 (watch) | 82% | 0.9 | 0.90 |
+| z ≥ 2 | 67% | 2.3 | 0.34 |
+| z ≥ 2.25 (alert) | 59% | 2.3 | 0.19 |
+| z ≥ 3 | 15% | 9.0 | 0.01 |
+
+The thresholds were chosen from this same table, so these are in-sample
+figures: they describe the trade-off, not future accuracy. The weekly
+pipeline recomputes the table as `data/analysis/event_check.csv`. With
+these thresholds the 2023 tomato crisis raises an alert at all five tomato
+markets, three of them in its first week.
 
 ## Setup
 

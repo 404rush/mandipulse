@@ -58,6 +58,12 @@ mp_seasonal_profile <- function(week, value, min_weeks = 156) {
 #'    distances.
 #' 4. A week is `watch` when |z| >= `watch` and the price is at least
 #'    `min_pct` away from the norm, and `alert` when |z| >= `alert` as well.
+#'    Onion, tomato and potato prices are heavy-tailed, so the textbook
+#'    2 and 3 miss most real crises. The defaults (1.5 and 2.25) were
+#'    chosen by checking widely reported crises since 2008 with
+#'    [mp_event_check()]: watch caught about 80% of market-level cases
+#'    about a week in, and alert gives a false alarm roughly once in five
+#'    years per market.
 #'    The percentage rule stops very stable series from raising alarms over
 #'    small moves.
 #'
@@ -75,7 +81,7 @@ mp_seasonal_profile <- function(week, value, min_weeks = 156) {
 #' @param level_window,level_skip Baseline window, in weeks.
 #' @param min_level_obs Fewest observations for a fresh baseline.
 #' @param high_conf_obs Observations needed for "high" confidence.
-#' @param watch,alert z-score thresholds.
+#' @param watch,alert z-score thresholds (see step 4).
 #' @param min_pct Smallest relative distance from the norm that can be
 #'   flagged.
 #' @return `weekly` with `norm_value`, `lower` and `upper` (the watch band),
@@ -85,7 +91,7 @@ mp_seasonal_profile <- function(week, value, min_weeks = 156) {
 mp_detect_shocks <- function(weekly, labels = c(up = "spike", down = "crash"),
                              min_weeks = 156, level_window = 52, level_skip = 4,
                              min_level_obs = 13, high_conf_obs = 26,
-                             watch = 2, alert = 3, min_pct = 0.15) {
+                             watch = 1.5, alert = 2.25, min_pct = 0.15) {
   if (nrow(weekly) == 0) return(empty_shocks(weekly))
   parts <- lapply(split(weekly, weekly$series_id), function(s) {
     s <- s[order(s$week), ]
