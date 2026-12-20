@@ -16,7 +16,8 @@ time of year, warns which markets a shock is likely to reach next, and
 forecasts the next four weeks. Results are published as a weekly bulletin,
 an interactive Shiny dashboard and a REST API, packaged in one Docker image.
 
-**Read the latest bulletin: <https://404rush.github.io/mandipulse/>**
+**Read the latest bulletin: <https://404rush.github.io/mandipulse/>**  
+**Open the live dashboard: <https://404rush.shinyapps.io/mandipulse/>**
 
 ## Status
 
@@ -199,7 +200,8 @@ seasonal pattern alone and the bulletin says so.
 
 ![The market explorer: Lasalgaon onion against its normal range, with forecasts](man/figures/dashboard-explorer.png)
 
-The **dashboard** (`mp_app()`, built with Shiny and bslib) has four pages:
+The **dashboard** (`mp_app()`, built with Shiny and bslib) is live at
+<https://404rush.shinyapps.io/mandipulse/> and has four pages:
 this week's signals by crop, with ripple watch and a diagram of which
 markets lead which; a market explorer with forecasts; all forecasts with
 their measured accuracy; and method and credits.
@@ -249,9 +251,10 @@ mandipulse::mp_run_app()                       # dashboard
 plumber::pr_run(mandipulse::mp_api(), port = 8000)  # API
 ```
 
-To host the dashboard on shinyapps.io (free tier), add `SHINYAPPS_ACCOUNT`,
+The live dashboard is hosted on shinyapps.io (free tier). To host your own, add `SHINYAPPS_ACCOUNT`,
 `SHINYAPPS_TOKEN` and `SHINYAPPS_SECRET` as repository secrets and run
-**Actions > deploy-dashboard**. The image also runs on any host that runs
+**Actions > deploy-dashboard**. It reads data from this repository, so it
+only needs redeploying when the code changes. The image also runs on any host that runs
 containers and sets `PORT`.
 
 ## Setup
