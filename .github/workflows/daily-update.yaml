@@ -2,14 +2,15 @@ name: daily-update
 
 on:
   schedule:
-    # 13:41 UTC is 19:11 IST, after most mandis have reported for the day.
+    # 13:41 UTC = 19:11 IST (7:11 PM)
     - cron: "41 13 * * *"
   workflow_dispatch:
 
 permissions:
   contents: write
 
-# Shared with ceda-refresh and weekly-bulletin so their commits never race.
+# Shared with ceda-refresh and weekly-bulletin
+# to prevent simultaneous commits.
 concurrency:
   group: data-commit
   cancel-in-progress: false
@@ -18,17 +19,29 @@ jobs:
   update:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+
     env:
       DATA_GOV_IN_API_KEY: ${{ secrets.DATA_GOV_IN_API_KEY }}
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
-    steps:
-      - uses: actions/checkout@v4
+      TZ: Asia/Kolkata
 
-      - uses: r-lib/actions/setup-r@v2
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Log workflow start time
+        run: |
+          echo "Workflow started"
+          echo "UTC time: $(date -u '+%Y-%m-%d %H:%M:%S')"
+          echo "IST time: $(date '+%Y-%m-%d %H:%M:%S %Z')"
+
+      - name: Setup R
+        uses: r-lib/actions/setup-r@v2
         with:
           use-public-rspm: true
 
-      - uses: r-lib/actions/setup-r-dependencies@v2
+      - name: Install R dependencies
+        uses: r-lib/actions/setup-r-dependencies@v2
         with:
           extra-packages: |
             any::targets
@@ -36,17 +49,37 @@ jobs:
             local::.
 
       - name: Run the pipeline
-        run: Rscript -e 'targets::tar_make()'
+        run: |
+          echo "Starting R targets pipeline..."
+          Rscript -e 'targets::tar_make()'
+
+      - name: Log pipeline completion
+        if: always()
+        run: |
+          echo "Pipeline execution finished"
+          echo "UTC time: $(date -u '+%Y-%m-%d %H:%M:%S')"
+          echo "IST time: $(date '+%Y-%m-%d %H:%M:%S %Z')"
 
       - name: Commit new data
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
           git add data/raw data/checks data/summary
+
           if git diff --cached --quiet; then
             echo "No new data today."
           else
-            git commit -m "data: daily update $(TZ=Asia/Kolkata date +%F)"
+            git commit -m "data: daily update $(date +%F)"
+
             git pull --rebase
             git push
+
+            echo "Data successfully committed and pushed."
           fi
+
+      - name: Log final execution time
+        if: always()
+        run: |
+          echo "Final UTC: $(date -u '+%Y-%m-%d %H:%M:%S')"
+          echo "Final IST: $(date '+%Y-%m-%d %H:%M:%S %Z')"
