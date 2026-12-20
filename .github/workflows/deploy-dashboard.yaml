@@ -37,6 +37,19 @@ jobs:
             any::png
           dependencies: '"hard"'
 
+      # Binary packages don't need their build-time helpers (LinkingTo, such
+      # as cpp11), but rsconnect's dependency check insists they are
+      # installed. Install whichever are missing.
+      - name: Install build-time helpers
+        run: |
+          Rscript -e '
+            ip <- installed.packages()
+            need <- unique(unlist(tools::package_dependencies(rownames(ip), db = ip, which = "LinkingTo")))
+            missing <- setdiff(need, rownames(ip))
+            message("Missing helpers: ", if (length(missing)) paste(missing, collapse = ", ") else "none")
+            if (length(missing)) pak::pkg_install(missing)
+          '
+
       - name: Deploy
         env:
           SHINYAPPS_ACCOUNT: ${{ secrets.SHINYAPPS_ACCOUNT }}
