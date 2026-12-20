@@ -1,0 +1,14 @@
+"series_id","commodity","role","market","week","value","n_days","filled","implausible","norm_value","lower","upper","pct_vs_norm","z","sigma","signal","direction","confidence","status","run_weeks","baseline_age_weeks","weeks_since_data","as_of"
+"onion_lasalgaon","Onion","producer","Lasalgaon",,,,,,,,,,,,,,,"no_data",,,,2026-12-19
+"onion_pimpalgaon","Onion","producer","Pimpalgaon",,,,,,,,,,,,,,,"no_data",,,,2026-12-19
+"onion_bangalore","Onion","consumer","Bangalore",,,,,,,,,,,,,,,"no_data",,,,2026-12-19
+"onion_azadpur","Onion","consumer","Azadpur",,,,,,,,,,,,,,,"no_data",,,,2026-12-19
+"potato_agra","Potato","producer","Agra",,,,,,,,,,,,,,,"no_data",,,,2026-12-19
+"potato_farukhabad","Potato","producer","Farukhabad",,,,,,,,,,,,,,,"no_data",,,,2026-12-19
+"potato_burdwan","Potato","producer","Burdwan",,,,,,,,,,,,,,,"no_data",,,,2026-12-19
+"potato_azadpur","Potato","consumer","Azadpur",,,,,,,,,,,,,,,"no_data",,,,2026-12-19
+"tomato_kolar","Tomato","producer","Kolar",,,,,,,,,,,,,,,"no_data",,,,2026-12-19
+"tomato_madanapalli","Tomato","producer","Madanapalli",,,,,,,,,,,,,,,"no_data",,,,2026-12-19
+"tomato_pune","Tomato","producer","Pune",,,,,,,,,,,,,,,"no_data",,,,2026-12-19
+"tomato_bangalore","Tomato","consumer","Bangalore",,,,,,,,,,,,,,,"no_data",,,,2026-12-19
+"tomato_azadpur","Tomato","consumer","Azadpur",,,,,,,,,,,,,,,"no_data",,,,2026-12-19
