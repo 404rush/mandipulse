@@ -4,7 +4,15 @@
 \alias{mp_plot_shocks}
 \title{Chart recent prices against their seasonal norm}
 \usage{
-mp_plot_shocks(shocks, panel, commodity, weeks = 104, caption = NULL)
+mp_plot_shocks(
+  shocks,
+  panel,
+  commodity,
+  weeks = 104,
+  caption = NULL,
+  series = NULL,
+  forecasts = NULL
+)
 }
 \arguments{
 \item{shocks}{Output of \code{\link[=mp_detect_shocks]{mp_detect_shocks()}}.}
@@ -16,13 +24,21 @@ mp_plot_shocks(shocks, panel, commodity, weeks = 104, caption = NULL)
 \item{weeks}{How many recent weeks to show.}
 
 \item{caption}{Text under the chart (sources and credits).}
+
+\item{series}{Optional series IDs, to draw only some markets.}
+
+\item{forecasts}{Optional output of \code{\link[=mp_forecast_latest]{mp_forecast_latest()}}.}
 }
 \value{
-A ggplot object.
+A ggplot object, or \code{NULL} if there is nothing to draw.
 }
 \description{
 One small panel per market: the weekly price (blue line), its seasonal
 norm (dashed grey) inside the watch band (light grey), and watch and
 alert weeks marked with status colours and different point sizes, so the
 signal never rests on colour alone. Prices are shown in rupees per kg.
+}
+\details{
+With \code{forecasts}, the next weeks' forecasts are added as hollow points
+with their 80\% ranges, joined to the latest reading by a dotted line.
 }

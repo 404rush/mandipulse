@@ -1,0 +1,99 @@
+name: docker
+
+# Builds the image, starts the API and the dashboard from it and checks they
+# answer, then publishes it to GitHub Container Registry (pushes to main only).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "R/**"
+      - "inst/**"
+      - "DESCRIPTION"
+      - "NAMESPACE"
+      - "Dockerfile"
+      - "docker/**"
+      - ".github/workflows/docker.yaml"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+
+jobs:
+  build-test-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: mandipulse:test
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke test the API
+        run: |
+          docker run -d --name api -p 8000:8000 \
+            -v "$PWD/data:/data:ro" -e MANDIPULSE_DATA=/data mandipulse:test api
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:8000/health; then break; fi
+            sleep 2
+          done
+          echo
+          curl -sf http://localhost:8000/health | grep -q '"status":"ok"'
+          curl -sf "http://localhost:8000/markets" | grep -q onion_lasalgaon
+          curl -sf "http://localhost:8000/leaders?commodity=onion" | grep -q leader
+          test "$(curl -s -o /dev/null -w '%{http_code}' 'http://localhost:8000/forecast?market=nowhere')" = 404
+          curl -sf http://localhost:8000/__docs__/ > /dev/null
+          echo "API OK"
+
+      - name: Smoke test the dashboard
+        run: |
+          docker run -d --name app -p 3838:3838 \
+            -v "$PWD/data:/data:ro" -e MANDIPULSE_DATA=/data mandipulse:test
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:3838/ > page.html; then break; fi
+            sleep 2
+          done
+          grep -q "Mandi Pulse" page.html
+          echo "Dashboard OK"
+
+      - name: Container logs
+        if: always()
+        run: |
+          docker logs api || true
+          docker logs app || true
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish
+        if: github.event_name != 'pull_request'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}:${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.description=Mandi Pulse dashboard and API
+            org.opencontainers.image.licenses=MIT
+          cache-from: type=gha

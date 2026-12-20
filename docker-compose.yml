@@ -1,0 +1,26 @@
+# Run the dashboard and the API together:
+#   docker compose up
+# Dashboard: http://localhost:3838   API docs: http://localhost:8000/__docs__/
+#
+# To use the data in this folder instead of the GitHub repository, uncomment
+# the two lines under each service.
+
+services:
+  app:
+    build: .
+    image: ghcr.io/404rush/mandipulse:latest
+    command: app
+    ports:
+      - "3838:3838"
+    # volumes: ["./data:/data:ro"]
+    # environment: { MANDIPULSE_DATA: /data }
+
+  api:
+    image: ghcr.io/404rush/mandipulse:latest
+    command: api
+    ports:
+      - "8000:8000"
+    depends_on:
+      - app
+    # volumes: ["./data:/data:ro"]
+    # environment: { MANDIPULSE_DATA: /data }

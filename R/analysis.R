@@ -136,7 +136,10 @@ mp_write_analysis <- function(outputs, dir = "data/analysis") {
   vapply(names(outputs), function(name) {
     df <- as.data.frame(outputs[[name]])
     num <- vapply(df, is.double, logical(1))
-    df[num] <- lapply(df[num], round, digits = 4)
+    # p- and q-values can be tiny, so keep significant figures, not decimals.
+    pval <- num & grepl("^granger_[pq]_", names(df))
+    df[num & !pval] <- lapply(df[num & !pval], round, digits = 4)
+    df[pval] <- lapply(df[pval], signif, digits = 3)
     path <- file.path(dir, paste0(name, ".csv"))
     utils::write.csv(df, path, row.names = FALSE, na = "")
     path

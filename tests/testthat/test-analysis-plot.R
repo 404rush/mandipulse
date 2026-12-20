@@ -30,6 +30,11 @@ test_that("analysis tables are written as rounded CSVs", {
   back <- utils::read.csv(paths)
   expect_equal(back$x, 0.3333)
   expect_equal(back$d, "2026-12-14")
+
+  paths <- mp_write_analysis(list(b = data.frame(granger_q_a_to_b = 2.9e-18, corr = 0.123456)), dir)
+  back <- utils::read.csv(paths)
+  expect_equal(back$granger_q_a_to_b, 2.9e-18) # tiny p-values survive
+  expect_equal(back$corr, 0.1235)
 })
 
 test_that("recent keeps the last weeks of every series", {

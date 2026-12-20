@@ -1,0 +1,303 @@
+#' Mandi Pulse dashboard
+#'
+#' A Shiny app with four pages:
+#'
+#' * **This week**: per-crop summary, markets outside their normal range,
+#'   markets likely to follow a shock, and a diagram of which markets lead
+#'   which.
+#' * **Market explorer**: one market's recent prices against its normal
+#'   range, with forecasts for the coming weeks.
+#' * **Forecasts**: every market's forecasts and how accurate the model has
+#'   been on data it was not tuned on.
+#' * **About**: method, data sources and credits.
+#'
+#' It reads the weekly analysis tables from [mp_data_source()], which by
+#' default is the project's GitHub repository, so a deployed copy stays up
+#' to date without being redeployed.
+#'
+#' @param source,ttl Passed to [mp_load_dashboard()].
+#' @return A Shiny app object. `mp_run_app()` runs it.
+#' @export
+mp_app <- function(source = mp_data_source(), ttl = 3600) {
+  rlang::check_installed(c("shiny", "bslib", "ggplot2"))
+  shiny::addResourcePath("mp-www", system.file("app", "www", package = "mandipulse"))
+  shiny::shinyApp(mp_app_ui(), mp_app_server(source, ttl))
+}
+
+#' @rdname mp_app
+#' @param ... Passed to [shiny::runApp()], such as `port`.
+#' @export
+mp_run_app <- function(source = mp_data_source(), ...) {
+  shiny::runApp(mp_app(source), ...)
+}
+
+#' @rdname mp_app
+#' @export
+mp_app_ui <- function() {
+  theme <- bslib::bs_theme(version = 5, bootswatch = "cosmo", primary = "#257de0",
+                           base_font = bslib::font_collection("system-ui", "-apple-system",
+                                                              "Segoe UI", "Roboto", "sans-serif"))
+  card <- function(title, ...) bslib::card(bslib::card_header(title), ...)
+
+  bslib::page_navbar(
+    title = "Mandi Pulse",
+    theme = theme,
+    fillable = FALSE,
+    header = shiny::tags$head(shiny::tags$style(shiny::HTML(
+      ".mp-muted{color:#666;font-size:.9rem}.mp-signal-alert{color:#b42318;font-weight:600}
+       .mp-signal-watch{color:#a8521f;font-weight:600}"
+    ))),
+    bslib::nav_panel(
+      "This week",
+      shiny::uiOutput("as_of"),
+      shiny::uiOutput("crop_boxes"),
+      card("Markets outside their normal range", shiny::uiOutput("flagged")),
+      card("Ripple watch: markets that may move next", shiny::uiOutput("ripple")),
+      card(
+        "Who leads whom",
+        shiny::radioButtons("net_commodity", NULL, c("Onion", "Tomato", "Potato"), inline = TRUE),
+        shiny::plotOutput("network", height = "380px")
+      )
+    ),
+    bslib::nav_panel(
+      "Market explorer",
+      bslib::layout_sidebar(
+        sidebar = bslib::sidebar(
+          shiny::selectInput("commodity", "Crop", c("Onion", "Tomato", "Potato")),
+          shiny::selectInput("market", "Market", character()),
+          shiny::sliderInput("weeks", "Weeks of history", min = 26, max = 110, value = 104, step = 13),
+          shiny::uiOutput("market_links")
+        ),
+        card("Price against its normal range", shiny::plotOutput("market_plot", height = "420px")),
+        bslib::layout_columns(
+          card("Latest reading", shiny::tableOutput("market_latest")),
+          card("Forecast", shiny::tableOutput("market_forecast"))
+        )
+      )
+    ),
+    bslib::nav_panel(
+      "Forecasts",
+      card("Next four weeks", shiny::uiOutput("forecast_note"), shiny::tableOutput("forecast_table")),
+      card("How accurate are the forecasts?",
+           shiny::p(class = "mp-muted",
+                    "Errors on 2019 to 2025, data that was not used to choose the model. Every",
+                    "forecast was made with only the data available at the time."),
+           shiny::tableOutput("accuracy"))
+    ),
+    bslib::nav_panel(
+      "About",
+      card(
+        "How it works",
+        shiny::p("Daily wholesale prices from Agmarknet (via data.gov.in) are combined with",
+                 "two decades of history from CEDA, Ashoka University, for a panel of major",
+                 "producing and consuming markets. Each week, each market's price is compared",
+                 "with what is normal for that time of year: its seasonal pattern plus its",
+                 "level over the past year. A market is on watch at 1.5 robust standard",
+                 "deviations from normal and on alert at 2.25, both also needing a 15% gap."),
+        shiny::p("Spillovers come from Granger tests on weekly price changes since 2008.",
+                 "Forecasts average 'no change' with a model that expects prices to drift back",
+                 "toward normal and follows the market that usually leads this one."),
+        shiny::p(shiny::a("Code and full method on GitHub", href = "https://github.com/404rush/mandipulse",
+                          target = "_blank"))
+      ),
+      card(
+        "Data and credits",
+        shiny::p("Agmarknet, Directorate of Marketing and Inspection, Ministry of Agriculture",
+                 "and Farmers Welfare, via the Open Government Data Platform India",
+                 "(Government Open Data License, India)."),
+        shiny::p("\u201cCEDA Agri Market Data (CEDA-AMD)\u201d. Centre for Economic Data & Analysis,",
+                 "Ashoka University, https://ceda.ashoka.edu.in/agmarknet. CEDA does not endorse",
+                 "this analysis."),
+        shiny::img(src = "mp-www/ceda-logo-wide.png", alt = "CEDA logo", style = "width:220px"),
+        shiny::uiOutput("data_info"),
+        shiny::div(shiny::actionButton("reload", "Reload data", class = "btn-sm btn-outline-primary mt-2",
+                                       style = "width:auto"))
+      )
+    ),
+    bslib::nav_spacer(),
+    bslib::nav_item(shiny::a("GitHub", href = "https://github.com/404rush/mandipulse", target = "_blank"))
+  )
+}
+
+#' @rdname mp_app
+#' @export
+mp_app_server <- function(source = mp_data_source(), ttl = 3600) {
+  function(input, output, session) {
+    reload <- shiny::reactiveVal(0)
+    shiny::observeEvent(input$reload, reload(reload() + 1))
+    d <- shiny::reactive({
+      force_reload <- reload() > 0
+      mp_load_dashboard(source, ttl = if (force_reload) 0 else ttl)
+    })
+    logo <- system.file("app", "www", "ceda-logo.png", package = "mandipulse")
+    caption <- paste("Data: Agmarknet via data.gov.in (GODL-India) and CEDA, Ashoka University",
+                     "(CEDA Agri Market Data).")
+    name_of <- function(id) {
+      p <- d()$panel
+      nm <- p$live_market[match(id, p$series_id)]
+      ifelse(is.na(nm), id, nm)
+    }
+    pct <- function(x) ifelse(is.na(x), "", sprintf("%+.0f%%", 100 * x))
+    rs <- function(x) ifelse(is.na(x), "", sprintf("\u20b9%.1f", x / 100))
+
+    # ---- This week ---------------------------------------------------------
+    output$as_of <- shiny::renderUI({
+      shiny::p(class = "mp-muted mt-3",
+               paste0("Latest data: week of ", format(d()$as_of, "%d %B %Y"), "."))
+    })
+
+    output$crop_boxes <- shiny::renderUI({
+      b <- d()$breadth
+      boxes <- lapply(seq_len(nrow(b)), function(i) {
+        r <- b[i, ]
+        value <- if (r$current == 0) "No current readings" else
+          paste0(pct(r$median_pct_vs_norm), " vs normal")
+        detail <- paste0(r$current, " of ", r$markets, " markets reporting; ",
+                         r$alerts, " on alert, ", r$watches, " on watch",
+                         if (r$low_confidence > 0) paste0("; ", r$low_confidence, " low confidence") else "")
+        bslib::value_box(title = r$commodity, value = value, shiny::p(detail),
+                         theme = if (r$alerts > 0) "danger" else if (r$watches > 0) "warning" else "light")
+      })
+      do.call(bslib::layout_columns, c(boxes, list(col_widths = 4)))
+    })
+
+    output$flagged <- shiny::renderUI({
+      a <- mp_api_alerts(d())$alerts
+      if (nrow(a) == 0) return(shiny::p("No market is outside its normal range this week."))
+      shiny::tagList(lapply(seq_len(nrow(a)), function(i) {
+        r <- a[i, ]
+        shiny::p(shiny::span(class = paste0("mp-signal-", r$signal), tools::toTitleCase(r$signal)),
+                 " ", r$name, " ", tolower(r$commodity), ": ", r$direction, ", ",
+                 sprintf("%+.0f%%", r$pct_vs_normal), " vs normal (\u20b9", r$price_rs_kg,
+                 " per kg), ", r$weeks_running, " week(s) running, ", r$confidence, " confidence.")
+      }))
+    })
+
+    output$ripple <- shiny::renderUI({
+      r <- d()$ripple
+      if (nrow(r) == 0) {
+        return(shiny::p("No market that usually leads others is on watch or alert this week."))
+      }
+      shiny::tagList(lapply(unique(r$source), function(src) {
+        x <- r[r$source == src, ]
+        shiny::p(shiny::strong(name_of(src), " ", tolower(x$commodity[1])), " is on ",
+                 x$source_signal[1], ". Usually followed by: ",
+                 paste0(name_of(x$follower), " (", round(100 * x$pass_through),
+                        "% of a move within a month; now ", pct(x$follower_pct_vs_norm),
+                        " vs normal)", collapse = ", "), ".")
+      }))
+    })
+
+    output$network <- shiny::renderPlot({
+      mp_plot_network(d()$panel, d()$spillovers, d()$latest, input$net_commodity)
+    }, res = 96)
+
+    # ---- Market explorer -----------------------------------------------------
+    shiny::observeEvent(list(input$commodity, d()), {
+      p <- d()$panel
+      ids <- p$series_id[p$commodity == input$commodity]
+      shiny::updateSelectInput(session, "market",
+                               choices = stats::setNames(ids, paste0(name_of(ids), " (", p$role[match(ids, p$series_id)], ")")))
+    })
+
+    output$market_plot <- shiny::renderPlot({
+      shiny::req(input$market)
+      plot <- mp_plot_shocks(d()$recent, d()$panel, input$commodity, weeks = input$weeks,
+                             series = input$market, forecasts = d()$forecasts, caption = caption)
+      shiny::validate(shiny::need(!is.null(plot), "No price history for this market yet."))
+      mp_draw_with_logo(plot, logo, max_width = 1.3)
+    }, res = 96)
+
+    output$market_latest <- shiny::renderTable({
+      shiny::req(input$market)
+      l <- mp_api_latest(d())
+      l <- l[l$market == input$market, ]
+      shiny::validate(shiny::need(nrow(l) == 1, "No reading yet."))
+      data.frame(
+        ` ` = c("Week of", "Price per kg", "Normal for this time of year", "Difference",
+                "z-score", "Signal", "Confidence", "Weeks since last report"),
+        Value = c(format(as.Date(l$week), "%d %b %Y"), sprintf("\u20b9%.1f", l$price_rs_kg), sprintf("\u20b9%.1f", l$normal_rs_kg),
+                  sprintf("%+.0f%%", l$pct_vs_normal), l$z,
+                  ifelse(is.na(l$direction), l$signal, paste(l$signal, l$direction)),
+                  l$confidence, l$weeks_since_data),
+        check.names = FALSE
+      )
+    })
+
+    output$market_forecast <- shiny::renderTable({
+      shiny::req(input$market)
+      f <- mp_api_forecast(d(), input$market)
+      shiny::validate(shiny::need(nrow(f) > 0, "No forecast: this market has not reported in the last two weeks."))
+      data.frame(
+        `Week of` = format(as.Date(f$target_week), "%d %b %Y"),
+        `Forecast per kg` = sprintf("\u20b9%.1f", f$forecast_rs_kg),
+        `80% range` = sprintf("\u20b9%.1f to \u20b9%.1f", f$low_rs_kg, f$high_rs_kg),
+        check.names = FALSE
+      )
+    })
+
+    output$market_links <- shiny::renderUI({
+      shiny::req(input$market)
+      ld <- mp_api_leaders(d())
+      leads <- ld[ld$leader == input$market, ]
+      follows <- ld[ld$follower == input$market, ]
+      shiny::div(
+        class = "mp-muted",
+        if (nrow(follows) > 0) shiny::p("Usually follows: ", paste(name_of(follows$leader), collapse = ", ")),
+        if (nrow(leads) > 0) shiny::p("Usually leads: ", paste(name_of(leads$follower), collapse = ", "))
+      )
+    })
+
+    # ---- Forecasts -----------------------------------------------------------
+    output$forecast_table <- shiny::renderTable({
+      f <- d()$forecasts
+      shiny::validate(shiny::need(nrow(f) > 0, "No market has reported in the last two weeks."))
+      ids <- unique(f$series_id)
+      cell <- function(h, id) {
+        x <- f[f$series_id == id & f$h == h, ]
+        if (nrow(x) == 0) return("")
+        paste0(rs(x$forecast), " (", rs(x$lo), " to ", rs(x$hi), ")")
+      }
+      p <- d()$panel
+      out <- data.frame(
+        Crop = p$commodity[match(ids, p$series_id)],
+        Market = name_of(ids),
+        `In 1 week` = vapply(ids, function(i) cell(1, i), ""),
+        `In 2 weeks` = vapply(ids, function(i) cell(2, i), ""),
+        `In 4 weeks` = vapply(ids, function(i) cell(4, i), ""),
+        check.names = FALSE
+      )
+      out[order(out$Crop, out$Market), ]
+    })
+
+    output$forecast_note <- shiny::renderUI({
+      f <- d()$forecasts
+      if (any(!is.na(f$note) & nzchar(f$note))) {
+        shiny::p(class = "mp-muted",
+                 "Some forecasts use only the seasonal pattern, because the main model needs",
+                 "13 reported weeks in the past year and the live feed is still building up",
+                 "after a gap in the historical data.")
+      }
+    })
+
+    output$accuracy <- shiny::renderTable({
+      a <- d()$accuracy
+      b <- a[a$model == "blend", ]
+      n <- a[a$model == "naive", ][match(b$h, a$h[a$model == "naive"]), ]
+      shiny::validate(shiny::need(nrow(b) > 0, "No accuracy figures yet."))
+      data.frame(
+        `Weeks ahead` = b$h,
+        `Typical error` = sprintf("%.1f%%", 100 * b$mape),
+        `"No change" error` = sprintf("%.1f%%", 100 * n$mape),
+        `In 80% range` = sprintf("%.0f%%", 100 * b$coverage),
+        check.names = FALSE
+      )
+    })
+
+    output$data_info <- shiny::renderUI({
+      shiny::p(class = "mp-muted mt-3",
+               "Data source: ", d()$source, shiny::br(),
+               "Loaded: ", format(d()$loaded_at, "%d %b %Y %H:%M UTC", tz = "UTC"))
+    })
+  }
+}

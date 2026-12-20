@@ -3,6 +3,7 @@
 [![R-CMD-check](https://github.com/404rush/mandipulse/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/404rush/mandipulse/actions/workflows/R-CMD-check.yaml)
 [![daily-update](https://github.com/404rush/mandipulse/actions/workflows/daily-update.yaml/badge.svg)](https://github.com/404rush/mandipulse/actions/workflows/daily-update.yaml)
 [![weekly-bulletin](https://github.com/404rush/mandipulse/actions/workflows/weekly-bulletin.yaml/badge.svg)](https://github.com/404rush/mandipulse/actions/workflows/weekly-bulletin.yaml)
+[![docker](https://github.com/404rush/mandipulse/actions/workflows/docker.yaml/badge.svg)](https://github.com/404rush/mandipulse/actions/workflows/docker.yaml)
 
 An automated early-warning system for tomato, onion and potato (TOP) price
 shocks in Indian wholesale markets (mandis), built in R.
@@ -12,7 +13,8 @@ index, but their prices swing hard enough to move food inflation as a whole.
 Mandi Pulse collects daily wholesale prices, combines them with two decades
 of history, flags markets where prices are far from what is normal for that
 time of year, warns which markets a shock is likely to reach next, and
-forecasts the next four weeks.
+forecasts the next four weeks. Results are published as a weekly bulletin,
+an interactive Shiny dashboard and a REST API, packaged in one Docker image.
 
 **Read the latest bulletin: <https://404rush.github.io/mandipulse/>**
 
@@ -23,7 +25,7 @@ forecasts the next four weeks.
 | 1 | Fetch, clean, validate and store daily prices | Done |
 | 2 | CEDA history, shock detection, weekly Quarto bulletin on GitHub Pages | Done |
 | 3 | Cross-market spillovers (does Lasalgaon lead Azadpur?) and backtested forecasts | Done |
-| 4 | Shiny dashboard, plumber API, Docker | Planned |
+| 4 | Shiny dashboard, plumber API, Docker image built and tested in CI | Done |
 
 ## How it works
 
@@ -193,6 +195,65 @@ The model needs 13 reported weeks in the past year. Until the live feed has
 that many after the gap since CEDA's last update, forecasts fall back to the
 seasonal pattern alone and the bulletin says so.
 
+## Dashboard and API
+
+![The market explorer: Lasalgaon onion against its normal range, with forecasts](man/figures/dashboard-explorer.png)
+
+The **dashboard** (`mp_app()`, built with Shiny and bslib) has four pages:
+this week's signals by crop, with ripple watch and a diagram of which
+markets lead which; a market explorer with forecasts; all forecasts with
+their measured accuracy; and method and credits.
+
+The **API** (`mp_api()`, built with plumber) serves the same results as
+JSON, with interactive documentation at `/__docs__/`:
+
+| Endpoint | Returns |
+|---|---|
+| `GET /health` | Status, latest data week, data source |
+| `GET /markets` | The markets tracked, with location and latest signal |
+| `GET /latest?commodity=onion` | Latest price per market against its seasonal norm |
+| `GET /alerts` | Markets on watch or alert, and markets likely to follow |
+| `GET /forecast?market=tomato_azadpur` | Forecasts 1 to 4 weeks ahead with 80% ranges |
+| `GET /series?market=onion_lasalgaon&weeks=52` | Recent weekly prices, norm and signals |
+| `GET /leaders?commodity=tomato` | Which markets lead which |
+
+```sh
+curl "http://localhost:8000/forecast?market=tomato_azadpur"
+# [{"market":"tomato_azadpur","weeks_ahead":1,"target_week":"2026-12-21",
+#   "forecast_rs_kg":19.5,"low_rs_kg":14.29,"high_rs_kg":22.63, ...}, ...]
+```
+
+Unknown markets or commodities get a 404 with a message; bad parameters
+get a 400.
+
+Both read the weekly analysis tables from the `MANDIPULSE_DATA` setting.
+By default that is this repository on GitHub, so a deployed copy shows each
+Monday's results without being redeployed. Set it to a local `data` folder
+to work offline. Tables are cached for an hour.
+
+### Running them
+
+With Docker (the image is built, smoke-tested and published by the
+`docker` workflow on every push):
+
+```sh
+docker run -p 3838:3838 ghcr.io/404rush/mandipulse        # dashboard: http://localhost:3838
+docker run -p 8000:8000 ghcr.io/404rush/mandipulse api    # API: http://localhost:8000/__docs__/
+docker compose up                                         # both
+```
+
+From R:
+
+```r
+mandipulse::mp_run_app()                       # dashboard
+plumber::pr_run(mandipulse::mp_api(), port = 8000)  # API
+```
+
+To host the dashboard on shinyapps.io (free tier), add `SHINYAPPS_ACCOUNT`,
+`SHINYAPPS_TOKEN` and `SHINYAPPS_SECRET` as repository secrets and run
+**Actions > deploy-dashboard**. The image also runs on any host that runs
+containers and sets `PORT`.
+
 ## Setup
 
 1. **data.gov.in key.** Add it under **Settings > Secrets and variables >
@@ -209,6 +270,11 @@ seasonal pattern alone and the bulletin says so.
    save it as `reports/ceda-logo.png`.
 4. **GitHub Pages.** Under **Settings > Pages**, set the source to
    **GitHub Actions**. Then run **Actions > weekly-bulletin > Run workflow**.
+5. **Docker image (automatic).** The `docker` workflow publishes
+   `ghcr.io/404rush/mandipulse` on each push to main. To let others pull it,
+   open the package under your GitHub profile's **Packages** tab and set its
+   visibility to public.
+6. **Hosted dashboard (optional).** See *Running them* above.
 
 Locally, copy `.Renviron.example` to `.Renviron`, fill in the keys and
 restart R:
@@ -241,7 +307,9 @@ and its "no data" replies. Shock detection, spillovers and forecasts are
 tested on synthetic series where the right answer is known: a planted
 two-week lead, a mean-reverting market, a city that copies its hub three
 weeks later, and a check that forecasts never use data from after their
-origin.
+origin. The API handlers are tested on trimmed copies of real output
+tables, and one test starts the API as a real web server and calls it over
+HTTP. The dashboard's server logic is tested with `shiny::testServer()`.
 
 ## Repository layout
 
@@ -255,16 +323,21 @@ R/                  package functions
   spillover.R         who leads whom, ripple watch
   forecast.R          forecast models and walk-forward backtest
   analysis.R plot.R   episodes, outputs, charts
+  dashboard_data.R    loading results for the dashboard and API
+  app.R web_api.R     Shiny dashboard, plumber API
 tests/testthat/     unit tests, fixtures and fake servers
 _targets.R          daily pipeline
 pipelines/weekly.R  weekly analysis pipeline
 scripts/            CEDA download
 reports/            Quarto bulletin
+inst/app/www/       dashboard assets
+Dockerfile docker/  container image and its entrypoint
 data/raw/           daily snapshots, one folder per arrival date
 data/history/       CEDA history for the panel
 data/manual/        Agmarknet CSV exports (optional)
 data/analysis/      weekly output tables
-.github/workflows/  checks, daily fetch, CEDA refresh, weekly bulletin
+.github/workflows/  checks, daily fetch, CEDA refresh, weekly bulletin,
+                    Docker build and publish, dashboard deploy
 ```
 
 ## Data and credits

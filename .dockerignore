@@ -1,0 +1,12 @@
+.git
+.github
+.Rproj.user
+.Renviron
+data
+_targets
+_targets_weekly
+_site
+reports/*.html
+reports/*_files
+*.Rcheck
+*.tar.gz

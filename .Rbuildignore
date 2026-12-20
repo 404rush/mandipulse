@@ -13,3 +13,8 @@
 ^scripts$
 ^reports$
 ^_site$
+^Dockerfile$
+^\.dockerignore$
+^docker$
+^docker-compose\.yml$
+^deploy$

@@ -1,14 +1,14 @@
-series_id,commodity,ceda_commodity_id,role,census_state,census_district,ceda_market,live_state,live_market
-onion_lasalgaon,Onion,23,producer,Maharashtra,Nashik,Lasalgaon,Maharashtra,Lasalgaon
-onion_pimpalgaon,Onion,23,producer,Maharashtra,Nashik,Pimpalgaon,Maharashtra,Pimpalgaon Baswant
-onion_bangalore,Onion,23,consumer,Karnataka,Bangalore,Bangalore,Karnataka,Bangalore
-onion_azadpur,Onion,23,consumer,NCT of Delhi,,Azadpur,NCT of Delhi,Azadpur
-tomato_kolar,Tomato,78,producer,Karnataka,Kolar,Kolar,Karnataka,Kolar
-tomato_madanapalli,Tomato,78,producer,Andhra Pradesh,Chittoor,Madanapalli,Andhra Pradesh,Madanapalli
-tomato_pune,Tomato,78,producer,Maharashtra,Pune,Pune,Maharashtra,Pune
-tomato_bangalore,Tomato,78,consumer,Karnataka,Bangalore,Bangalore,Karnataka,Bangalore
-tomato_azadpur,Tomato,78,consumer,NCT of Delhi,,Azadpur,NCT of Delhi,Azadpur
-potato_agra,Potato,24,producer,Uttar Pradesh,Agra,Agra,Uttar Pradesh,Agra
-potato_farukhabad,Potato,24,producer,Uttar Pradesh,Farrukhabad,Farukhabad,Uttar Pradesh,Farukhabad
-potato_burdwan,Potato,24,producer,West Bengal,Barddhaman,Burdwan,West Bengal,Burdwan
-potato_azadpur,Potato,24,consumer,NCT of Delhi,,Azadpur,NCT of Delhi,Azadpur
+series_id,commodity,ceda_commodity_id,role,census_state,census_district,ceda_market,live_state,live_market,lat,lon
+onion_lasalgaon,Onion,23,producer,Maharashtra,Nashik,Lasalgaon,Maharashtra,Lasalgaon,20.15,74.233
+onion_pimpalgaon,Onion,23,producer,Maharashtra,Nashik,Pimpalgaon,Maharashtra,Pimpalgaon Baswant,20.167,73.983
+onion_bangalore,Onion,23,consumer,Karnataka,Bangalore,Bangalore,Karnataka,Bangalore,12.98,77.57
+onion_azadpur,Onion,23,consumer,NCT of Delhi,,Azadpur,NCT of Delhi,Azadpur,28.708,77.176
+tomato_kolar,Tomato,78,producer,Karnataka,Kolar,Kolar,Karnataka,Kolar,13.137,78.129
+tomato_madanapalli,Tomato,78,producer,Andhra Pradesh,Chittoor,Madanapalli,Andhra Pradesh,Madanapalli,13.55,78.503
+tomato_pune,Tomato,78,producer,Maharashtra,Pune,Pune,Maharashtra,Pune,18.52,73.857
+tomato_bangalore,Tomato,78,consumer,Karnataka,Bangalore,Bangalore,Karnataka,Bangalore,12.98,77.57
+tomato_azadpur,Tomato,78,consumer,NCT of Delhi,,Azadpur,NCT of Delhi,Azadpur,28.708,77.176
+potato_agra,Potato,24,producer,Uttar Pradesh,Agra,Agra,Uttar Pradesh,Agra,27.177,78.008
+potato_farukhabad,Potato,24,producer,Uttar Pradesh,Farrukhabad,Farukhabad,Uttar Pradesh,Farukhabad,27.391,79.58
+potato_burdwan,Potato,24,producer,West Bengal,Barddhaman,Burdwan,West Bengal,Burdwan,23.232,87.862
+potato_azadpur,Potato,24,consumer,NCT of Delhi,,Azadpur,NCT of Delhi,Azadpur,28.708,77.176

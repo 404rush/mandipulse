@@ -1,0 +1,59 @@
+name: deploy-dashboard
+
+# Optional: publish the dashboard to shinyapps.io (free tier available).
+# Needs three repository secrets from shinyapps.io > Account > Tokens:
+#   SHINYAPPS_ACCOUNT, SHINYAPPS_TOKEN, SHINYAPPS_SECRET
+# The deployed app reads data from this repository, so it only needs
+# redeploying when the code changes, not every week.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          # Installing from GitHub (not the checkout) records where the
+          # package came from, which shinyapps.io needs to rebuild it.
+          packages: |
+            github::${{ github.repository }}
+            any::rsconnect
+            any::shiny
+            any::bslib
+            any::ggplot2
+            any::png
+          dependencies: '"hard"'
+
+      - name: Deploy
+        env:
+          SHINYAPPS_ACCOUNT: ${{ secrets.SHINYAPPS_ACCOUNT }}
+          SHINYAPPS_TOKEN: ${{ secrets.SHINYAPPS_TOKEN }}
+          SHINYAPPS_SECRET: ${{ secrets.SHINYAPPS_SECRET }}
+        run: |
+          if [ -z "$SHINYAPPS_TOKEN" ]; then
+            echo "::warning::shinyapps.io secrets are not set; nothing deployed."
+            exit 0
+          fi
+          mkdir -p deploy
+          # rsconnect finds dependencies from library() calls in app.R.
+          printf 'library(shiny)\nlibrary(bslib)\nlibrary(ggplot2)\nlibrary(png)\nmandipulse::mp_app()\n' > deploy/app.R
+          Rscript -e '
+            rsconnect::setAccountInfo(Sys.getenv("SHINYAPPS_ACCOUNT"),
+                                      Sys.getenv("SHINYAPPS_TOKEN"),
+                                      Sys.getenv("SHINYAPPS_SECRET"))
+            rsconnect::deployApp("deploy", appName = "mandipulse",
+                                 forceUpdate = TRUE, launch.browser = FALSE)
+          '
