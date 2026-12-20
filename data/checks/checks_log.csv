@@ -20,3 +20,10 @@
 "2026-12-20 16:51:44","modal_price_known","warn",0,TRUE
 "2026-12-20 16:51:44","prices_positive","warn",0,TRUE
 "2026-12-20 16:51:44","price_order","warn",0,TRUE
+"2026-12-20 16:55:08","has_rows","error",0,TRUE
+"2026-12-20 16:55:08","no_missing_keys","error",0,TRUE
+"2026-12-20 16:55:08","unique_keys","error",0,TRUE
+"2026-12-20 16:55:08","no_future_dates","error",0,TRUE
+"2026-12-20 16:55:08","modal_price_known","warn",0,TRUE
+"2026-12-20 16:55:08","prices_positive","warn",0,TRUE
+"2026-12-20 16:55:08","price_order","warn",0,TRUE
