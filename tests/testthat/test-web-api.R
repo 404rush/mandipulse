@@ -13,6 +13,59 @@ test_that("analysis tables load from a folder and are cached", {
   expect_false(identical(fresh$loaded_at, d$loaded_at))
 })
 
+# A copy of the fixture data that a test can damage.
+fixture_copy <- function(env = parent.frame()) {
+  dir <- withr::local_tempdir(.local_envir = env)
+  file.copy(fixture_source(), dir, recursive = TRUE)
+  file.path(dir, "data")
+}
+
+test_that("the column list matches the tables the pipeline writes", {
+  for (name in names(.dash_tables)) {
+    header <- names(utils::read.csv(file.path(fixture_source(), "analysis", paste0(name, ".csv")),
+                                    nrows = 1))
+    expect_equal(.dash_tables[[name]], header, info = name)
+  }
+})
+
+test_that("a table that fails to load comes back empty with its usual columns", {
+  src <- fixture_copy()
+  unlink(file.path(src, "analysis", "forecasts.csv"))
+  writeLines(c("not,a", "\"broken"), file.path(src, "analysis", "spillovers.csv"))
+  d <- mp_load_dashboard(src, ttl = 0)
+  expect_setequal(d$missing, c("forecasts", "spillovers"))
+  expect_equal(nrow(d$forecasts), 0)
+  expect_equal(names(d$forecasts), .dash_tables$forecasts)
+  # handlers and the forecast card cope with the empty table
+  expect_equal(nrow(mp_api_forecast(d, "onion_azadpur")), 0)
+  expect_equal(nrow(mp_api_leaders(d)), 0)
+  expect_equal(mp_api_health(d)$tables_missing, I(c("forecasts", "spillovers")))
+})
+
+test_that("a partial load never replaces a complete one, and is retried soon", {
+  src <- fixture_copy()
+  good <- mp_load_dashboard(src, ttl = 0)
+  expect_length(good$missing, 0)
+
+  # the forecasts file disappears (for example a failed download)
+  file.rename(file.path(src, "analysis", "forecasts.csv"), file.path(src, "f.csv"))
+  kept <- mp_load_dashboard(src, ttl = 0)
+  expect_length(kept$missing, 0)
+  expect_equal(nrow(kept$forecasts), nrow(good$forecasts))
+
+  # with no complete copy cached, the partial load is served but kept only
+  # for `retry` seconds, not the full ttl
+  rm(list = src, envir = .dash_cache)
+  partial <- mp_load_dashboard(src, ttl = 0)
+  expect_equal(partial$missing, "forecasts")
+  partial$loaded_at <- Sys.time() - 120
+  assign(src, partial, envir = .dash_cache)
+  file.rename(file.path(src, "f.csv"), file.path(src, "analysis", "forecasts.csv"))
+  fixed <- mp_load_dashboard(src, ttl = 3600, retry = 60)
+  expect_length(fixed$missing, 0)
+  expect_gt(nrow(fixed$forecasts), 0)
+})
+
 test_that("a missing data folder gives a clear error", {
   expect_error(mp_load_dashboard(withr::local_tempdir(), ttl = 0), "No analysis tables found")
 })
@@ -79,6 +132,25 @@ test_that("bad requests raise errors with HTTP statuses", {
   expect_equal(e$status, 400)
 })
 
+test_that("a parameter given twice is a 400, and long input is not echoed in full", {
+  d <- mp_load_dashboard(fixture_source(), ttl = 0)
+  twice <- list(
+    function() mp_api_forecast(d, c("onion_azadpur", "tomato_azadpur")),
+    function() mp_api_series(d, c("onion_azadpur", "x")),
+    function() mp_api_series(d, "onion_azadpur", weeks = c(5, 6)),
+    function() mp_api_latest(d, c("onion", "tomato")),
+    function() mp_api_leaders(d, c("onion", "tomato"))
+  )
+  for (f in twice) {
+    e <- tryCatch(f(), mp_api_error = function(e) e)
+    expect_equal(e$status, 400)
+    expect_match(conditionMessage(e), "Give one value")
+  }
+  e <- tryCatch(mp_api_forecast(d, strrep("A", 5000)), mp_api_error = function(e) e)
+  expect_equal(e$status, 404)
+  expect_lt(nchar(conditionMessage(e)), 120)
+})
+
 test_that("the API answers over HTTP", {
   skip_on_cran()
   skip_if_not_installed("plumber")
@@ -113,4 +185,8 @@ test_that("the API answers over HTTP", {
   missing <- get("forecast?market=onion_mars")
   expect_equal(httr2::resp_status(missing), 404)
   expect_match(httr2::resp_body_json(missing)$error[[1]], "Unknown market")
+  expect_equal(httr2::resp_header(missing, "X-Content-Type-Options"), "nosniff")
+
+  twice <- get("forecast?market=onion_azadpur&market=tomato_azadpur")
+  expect_equal(httr2::resp_status(twice), 400)
 })

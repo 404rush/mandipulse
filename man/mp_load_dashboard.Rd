@@ -4,20 +4,31 @@
 \alias{mp_load_dashboard}
 \title{Load the weekly analysis tables}
 \usage{
-mp_load_dashboard(source = mp_data_source(), ttl = 3600)
+mp_load_dashboard(source = mp_data_source(), ttl = 3600, retry = 60)
 }
 \arguments{
 \item{source}{Output of \code{\link[=mp_data_source]{mp_data_source()}}, a folder or URL.}
 
 \item{ttl}{Cache lifetime in seconds. Use 0 to force a reload.}
+
+\item{retry}{Seconds before a partial load is tried again.}
 }
 \value{
 A list of tibbles (\code{latest}, \code{recent}, \code{forecasts}, \code{spillovers},
 \code{ripple}, \code{accuracy}, \code{breadth}, \code{episodes}, \code{panel}) plus \code{as_of}
-(the latest data week), \code{source} and \code{loaded_at}.
+(the latest data week), \code{source}, \code{loaded_at} and \code{missing} (the
+tables that could not be read, if any).
 }
 \description{
 Reads the tables written by the weekly pipeline (\verb{data/analysis/}) and
 the market panel. Results are cached for \code{ttl} seconds per source, so a
 dashboard or API serving many requests reads the files once an hour.
+}
+\details{
+A table that cannot be read (a failed download or a broken file) comes
+back empty but with its usual columns, so the dashboard and API show
+"no data" instead of failing. Such a partial load is never kept in place
+of a complete one: if an earlier complete load is cached, it is returned
+instead, and a partial load is retried after \code{retry} seconds rather than
+kept for the full \code{ttl}.
 }

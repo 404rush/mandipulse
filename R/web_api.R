@@ -5,7 +5,7 @@
 #'
 #' | Endpoint | What it returns |
 #' |---|---|
-#' | `GET /health` | Status, latest data week, data source |
+#' | `GET /health` | Status, latest data week, data source, any tables that failed to load |
 #' | `GET /markets` | The market panel with location and latest signal |
 #' | `GET /latest?commodity=` | Latest reading per market vs its seasonal norm |
 #' | `GET /alerts` | Markets on watch or alert now, and markets likely to follow |
@@ -36,6 +36,12 @@ mp_api <- function(source = mp_data_source(), ttl = 3600) {
 
   plumber::pr() |>
     plumber::pr_set_serializer(json) |>
+    # Tell browsers to treat every reply as the type it says it is, so an
+    # error message that echoes a query can never be read as HTML.
+    plumber::pr_filter("headers", function(req, res) {
+      res$setHeader("X-Content-Type-Options", "nosniff")
+      plumber::forward()
+    }) |>
     plumber::pr_get("/health", route(function(d) mp_api_health(d)),
                     serializer = plumber::serializer_unboxed_json(na = "null", digits = NA),
                     comments = "Service status and the latest data week") |>
@@ -87,6 +93,7 @@ mp_api_health <- function(d) {
     latest_week = format(d$as_of),
     markets = nrow(d$panel),
     data_source = d$source,
+    tables_missing = I(d$missing %||% character()),
     loaded_at = format(d$loaded_at, "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"),
     version = as.character(utils::packageVersion("mandipulse"))
   )
@@ -174,7 +181,7 @@ mp_api_forecast <- function(d, market = NULL) {
 mp_api_series <- function(d, market, weeks = 104) {
   if (is.null(market)) api_error(400, "Give a market, for example ?market=onion_azadpur")
   id <- check_market(d, market)
-  weeks <- suppressWarnings(as.integer(weeks))
+  weeks <- suppressWarnings(as.integer(one_value(weeks, "weeks")))
   if (is.na(weeks) || weeks < 1) api_error(400, "weeks must be a positive whole number")
   s <- d$recent[d$recent$series_id == id, ]
   s <- s[order(s$week), ]
@@ -212,17 +219,31 @@ api_error <- function(status, message) {
   rlang::abort(message, class = "mp_api_error", status = status)
 }
 
+# A query parameter given more than once arrives as a vector; ask for one.
+one_value <- function(x, name) {
+  if (length(x) != 1) api_error(400, paste0("Give one value for ", name, "."))
+  x
+}
+
+# Shorten user input before echoing it back in an error message.
+shorten <- function(x, n = 40) {
+  x <- as.character(x)
+  if (nchar(x) > n) paste0(substr(x, 1, n), "...") else x
+}
+
 check_market <- function(d, market) {
+  market <- one_value(market, "market")
   if (!market %in% d$panel$series_id) {
-    api_error(404, paste0("Unknown market '", market, "'. See /markets for the list."))
+    api_error(404, paste0("Unknown market '", shorten(market), "'. See /markets for the list."))
   }
   market
 }
 
 check_commodity <- function(d, commodity) {
+  commodity <- one_value(commodity, "commodity")
   c0 <- tolower(commodity)
   if (!c0 %in% tolower(d$panel$commodity)) {
-    api_error(404, paste0("Unknown commodity '", commodity,
+    api_error(404, paste0("Unknown commodity '", shorten(commodity),
                           "'. Use one of: ", paste(unique(d$panel$commodity), collapse = ", ")))
   }
   c0

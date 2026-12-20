@@ -47,6 +47,32 @@ test_that("a market without forecasts says so instead of failing", {
   })
 })
 
+test_that("every output still renders when tables fail to load", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("ggplot2")
+  dir <- withr::local_tempdir()
+  file.copy(test_path("fixtures", "data"), dir, recursive = TRUE)
+  src <- file.path(dir, "data")
+  for (name in c("forecasts", "spillovers", "ripple_watch", "recent_prices",
+                 "forecast_accuracy", "breadth", "price_episodes")) {
+    unlink(file.path(src, "analysis", paste0(name, ".csv")))
+  }
+  outs <- c("as_of", "crop_boxes", "flagged", "ripple", "network", "market_plot",
+            "market_latest", "market_forecast", "forecast_table", "forecast_note",
+            "accuracy", "data_info", "market_links")
+  shiny::testServer(mp_app_server(src, ttl = 0), {
+    session$setInputs(net_commodity = "Onion", commodity = "Onion", weeks = 104)
+    session$setInputs(market = "onion_azadpur")
+    for (o in outs) {
+      # a validate() message ("no data yet") is fine; any other error is not
+      err <- tryCatch({ output[[o]]; NULL }, shiny.silent.error = function(e) NULL,
+                      error = function(e) if (inherits(e, "validation")) NULL else conditionMessage(e))
+      expect_null(err, label = o)
+    }
+  })
+})
+
 test_that("the network chart draws producers, consumers and links", {
   skip_if_not_installed("ggplot2")
   d <- mp_load_dashboard(test_path("fixtures", "data"), ttl = 0)

@@ -126,8 +126,10 @@ mp_app_server <- function(source = mp_data_source(), ttl = 3600) {
     reload <- shiny::reactiveVal(0)
     shiny::observeEvent(input$reload, reload(reload() + 1))
     d <- shiny::reactive({
+      # "Reload data" fetches fresh files, but at most once a minute for
+      # everyone, so repeated clicks can't hammer the data host.
       force_reload <- reload() > 0
-      mp_load_dashboard(source, ttl = if (force_reload) 0 else ttl)
+      mp_load_dashboard(source, ttl = if (force_reload) min(ttl, 60) else ttl)
     })
     logo <- system.file("app", "www", "ceda-logo.png", package = "mandipulse")
     caption <- paste("Data: Agmarknet via data.gov.in (GODL-India) and CEDA, Ashoka University",
@@ -148,6 +150,7 @@ mp_app_server <- function(source = mp_data_source(), ttl = 3600) {
 
     output$crop_boxes <- shiny::renderUI({
       b <- d()$breadth
+      if (nrow(b) == 0) return(shiny::p(class = "mp-muted", "Crop summaries are not available right now."))
       boxes <- lapply(seq_len(nrow(b)), function(i) {
         r <- b[i, ]
         value <- if (r$current == 0) "No current readings" else

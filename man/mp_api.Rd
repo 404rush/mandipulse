@@ -19,7 +19,7 @@ documentation is at \verb{/__docs__/}.
 \details{
 \tabular{ll}{
    Endpoint \tab What it returns \cr
-   \code{GET /health} \tab Status, latest data week, data source \cr
+   \code{GET /health} \tab Status, latest data week, data source, any tables that failed to load \cr
    \code{GET /markets} \tab The market panel with location and latest signal \cr
    \verb{GET /latest?commodity=} \tab Latest reading per market vs its seasonal norm \cr
    \code{GET /alerts} \tab Markets on watch or alert now, and markets likely to follow \cr

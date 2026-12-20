@@ -211,7 +211,7 @@ JSON, with interactive documentation at `/__docs__/`:
 
 | Endpoint | Returns |
 |---|---|
-| `GET /health` | Status, latest data week, data source |
+| `GET /health` | Status, latest data week, data source, any tables that failed to load |
 | `GET /markets` | The markets tracked, with location and latest signal |
 | `GET /latest?commodity=onion` | Latest price per market against its seasonal norm |
 | `GET /alerts` | Markets on watch or alert, and markets likely to follow |
