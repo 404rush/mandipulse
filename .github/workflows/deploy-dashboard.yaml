@@ -28,13 +28,16 @@ jobs:
         with:
           # Installing from GitHub (not the checkout) records where the
           # package came from, which shinyapps.io needs to rebuild it.
+          # Use plain names, not "any::pkg": pak marks "any::" installs with
+          # source "any", which rsconnect can't turn into a download URL,
+          # so shinyapps.io is told to fetch from "RSPM/src/contrib/...".
           packages: |
             github::${{ github.repository }}
-            any::rsconnect
-            any::shiny
-            any::bslib
-            any::ggplot2
-            any::png
+            rsconnect
+            shiny
+            bslib
+            ggplot2
+            png
           dependencies: '"hard"'
 
       # Binary packages don't need their build-time helpers (LinkingTo, such
@@ -64,14 +67,27 @@ jobs:
           # rsconnect finds dependencies from library() calls in app.R.
           printf 'library(shiny)\nlibrary(bslib)\nlibrary(ggplot2)\nlibrary(png)\nmandipulse::mp_app()\n' > deploy/app.R
           Rscript -e '
-            # Packages installed from Posit Package Manager are labelled
-            # "RSPM". rsconnect turns that label into a download URL only if
-            # a repository of that name is set; without this, shinyapps.io
-            # is told to download from "RSPM/src/contrib/...".
-            options(repos = c(
-              CRAN = "https://cloud.r-project.org",
-              RSPM = "https://packagemanager.posit.co/cran/latest"
-            ))
+            # Check the manifest before uploading: every package must have a
+            # real download URL, or shinyapps.io fails ten minutes later.
+            `%||%` <- function(a, b) if (is.null(a)) b else a
+            rsconnect::writeManifest("deploy", appFiles = "app.R")
+            pkgs <- jsonlite::read_json("deploy/manifest.json")$packages
+            unlink("deploy/manifest.json")
+            src  <- vapply(pkgs, function(p) as.character(p$Source %||% NA), "")
+            repo <- vapply(pkgs, function(p) as.character(p$Repository %||% NA), "")
+            # Bad: a bare label where a URL belongs (the "RSPM/src/contrib"
+            # failure), or an unknown source with no URL at all.
+            known <- tolower(src) %in% c("cran", "bioconductor", "github", "gitlab", "bitbucket")
+            url <- grepl("^https?://", repo)
+            bad <- (!is.na(repo) & !url) | (!known & !url)
+            if (any(bad)) {
+              message("Packages without a download URL:")
+              message(paste0("  ", names(pkgs)[bad], "  Source=", src[bad],
+                             "  Repository=", repo[bad], collapse = "\n"))
+              stop("Manifest check failed; nothing uploaded.")
+            }
+            message("Manifest check passed: ", length(pkgs), " packages.")
+
             rsconnect::setAccountInfo(Sys.getenv("SHINYAPPS_ACCOUNT"),
                                       Sys.getenv("SHINYAPPS_TOKEN"),
                                       Sys.getenv("SHINYAPPS_SECRET"))
