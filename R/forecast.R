@@ -1,0 +1,396 @@
+#' Forecast models
+#'
+#' All forecasts are for the weekly price `h` weeks after the origin week,
+#' on the log scale:
+#'
+#' * `naive`: no change from this week.
+#' * `snaive`: the same week last year.
+#' * `sa_naive`: no change in the seasonally adjusted price; the seasonal
+#'   pattern alone moves the forecast.
+#' * `reversion`: the seasonally adjusted change is predicted from how far
+#'   the price is from its past-year median level and from its own 4-week
+#'   momentum, with one regression per horizon. Prices that have shot up tend
+#'   to come back down.
+#' * `ripple`: as `reversion`, plus the 4-week momentum of the market whose
+#'   past moves best predicted this one (chosen from past data only). This
+#'   is how a shock at a producing hub can warn a consuming city.
+#' * `blend`: the average of `naive` and `ripple` (or `reversion` for a
+#'   market without a leader). This is the production model. Chosen by
+#'   backtesting on 2012-2018 and confirmed on 2019-2025, where it beat
+#'   "no change" at every horizon while the other models lost to it one
+#'   week ahead. Averaging a cautious and an ambitious forecast is a
+#'   well-known way to keep most of the gain and little of the risk.
+#'
+#' @return A character vector.
+#' @export
+mp_forecast_models <- function() {
+  c("naive", "snaive", "sa_naive", "reversion", "ripple", "blend")
+}
+
+#' Rolling-origin backtest of the forecast models
+#'
+#' Walks forward through history. Every `refit_every` weeks from `start`,
+#' the seasonal patterns, regression coefficients, leader markets and
+#' prediction intervals are re-estimated from data up to that week only.
+#' Each week until the next refit then becomes a forecast origin, using
+#' data up to that origin. Nothing after the origin is used, so the errors
+#' are what the system would have made at the time.
+#'
+#' Prediction intervals (80%) come from the 10th and 90th percentiles of
+#' each model's past errors at that horizon. Only weeks that were actually
+#' reported (not interpolated) count as outcomes.
+#'
+#' @param weekly Output of [mp_weekly_series()].
+#' @param panel Output of [mp_load_panel()], for which markets share a
+#'   commodity.
+#' @param horizons Weeks ahead to forecast.
+#' @param start First refit week.
+#' @param end Last origin week (defaults to the last week in `weekly`).
+#' @param refit_every Weeks between refits.
+#' @return One row per series, origin, horizon and model: `series_id`,
+#'   `origin`, `h`, `model`, `pred`, `lo`, `hi` and `actual` (all log
+#'   prices), and `leader` for the ripple model.
+#' @export
+mp_backtest <- function(weekly, panel, horizons = 1:4, start = "2012-01-02",
+                        end = NULL, refit_every = 26) {
+  W <- wide_log(weekly)
+  n <- length(W$weeks)
+  first <- which(W$weeks >= as.Date(start))[1]
+  last <- if (is.null(end)) n else max(which(W$weeks <= as.Date(end)))
+  if (is.na(first) || first > last) return(empty_backtest())
+
+  out <- list()
+  for (r in seq(first, last, by = refit_every)) {
+    fit <- fit_block(W, r, panel, horizons)
+    origins <- r:min(r + refit_every - 1, last)
+    out[[length(out) + 1]] <- predict_block(fit, W, origins, horizons)
+  }
+  res <- dplyr::bind_rows(out)
+  res[!is.na(res$actual), ]
+}
+
+#' Score backtest forecasts
+#'
+#' Models are compared on the same cases only: a series, origin and horizon
+#' counts only if every model that applies to that series produced a
+#' forecast for it. (A market with no leader has no ripple model; it is
+#' compared on the other four.)
+#'
+#' @param bt Output of [mp_backtest()].
+#' @param by Grouping columns, usually `c("series_id", "model", "h")` or
+#'   `c("model", "h")` for an overall view.
+#' @return One row per group with `n`, `mape` (mean absolute percentage
+#'   error), `skill` (1 minus the model's mean absolute log error divided
+#'   by the naive model's, so 0.1 means 10% smaller errors than "no change")
+#'   and `coverage` of the 80% intervals.
+#' @export
+mp_backtest_summary <- function(bt, by = c("series_id", "model", "h")) {
+  if (nrow(bt) == 0) return(tibble::tibble())
+  complete <- bt |>
+    dplyr::group_by(.data$series_id, .data$model) |>
+    dplyr::filter(any(!is.na(.data$pred))) |>
+    dplyr::group_by(.data$series_id) |>
+    dplyr::mutate(n_models = dplyr::n_distinct(.data$model)) |>
+    dplyr::group_by(.data$series_id, .data$origin, .data$h) |>
+    dplyr::filter(sum(!is.na(.data$pred)) == .data$n_models[1]) |>
+    dplyr::mutate(naive_err = abs(.data$actual - .data$pred[.data$model == "naive"])) |>
+    dplyr::ungroup()
+  complete |>
+    dplyr::group_by(dplyr::across(dplyr::all_of(by))) |>
+    dplyr::summarise(
+      n = dplyr::n(),
+      mape = mean(abs(exp(.data$pred - .data$actual) - 1)),
+      skill = 1 - mean(abs(.data$actual - .data$pred)) / mean(.data$naive_err),
+      coverage = mean(.data$actual >= .data$lo & .data$actual <= .data$hi),
+      .groups = "drop"
+    )
+}
+
+#' Pick each market's model from its backtest
+#'
+#' The model with the best average skill over all horizons wins. The choice
+#' is made on the backtest period, so it is in-sample in that sense.
+#'
+#' @param summary Output of [mp_backtest_summary()] by series, model and
+#'   horizon.
+#' @return A tibble with `series_id`, `model` and `skill`.
+#' @export
+mp_choose_models <- function(summary) {
+  summary |>
+    dplyr::group_by(.data$series_id, .data$model) |>
+    dplyr::summarise(skill = mean(.data$skill), .groups = "drop") |>
+    dplyr::group_by(.data$series_id) |>
+    dplyr::slice_max(.data$skill, n = 1, with_ties = FALSE) |>
+    dplyr::ungroup()
+}
+
+#' Forecast the next few weeks for every market with current data
+#'
+#' Fits on all data, then forecasts from each market's latest reported
+#' week. Markets whose latest report is more than `max_age` weeks older
+#' than the newest week in the data are skipped. If a market's chosen model
+#' cannot run (for example, the past-year level needs at least 13 reported
+#' weeks, which is not the case just after a long gap), it falls back to
+#' `sa_naive`, then `naive`, and says so in `note`.
+#'
+#' @param weekly Output of [mp_weekly_series()].
+#' @param panel Output of [mp_load_panel()].
+#' @param chosen Optional output of [mp_choose_models()] to use a different
+#'   model per market. Markets not listed use `model`.
+#' @param model Default model, `blend` (see [mp_forecast_models()]).
+#' @param horizons Weeks ahead.
+#' @param max_age Largest allowed age of the latest report, in weeks.
+#' @return One row per market and horizon: `series_id`, `origin`, `h`,
+#'   `target_week`, `model`, `forecast`, `lo` and `hi` (rupees per
+#'   quintal), `leader` and `note`.
+#' @export
+mp_forecast_latest <- function(weekly, panel, chosen = NULL, model = "blend",
+                               horizons = 1:4, max_age = 2) {
+  W <- wide_log(weekly)
+  n <- length(W$weeks)
+  fit <- fit_block(W, n, panel, horizons)
+  rows <- list()
+  for (j in seq_len(ncol(W$y))) {
+    id <- colnames(W$y)[j]
+    seen <- which(!is.na(W$y[, j]) & W$obs[, j])
+    if (length(seen) == 0) next
+    t0 <- max(seen)
+    if (n - t0 > max_age) next
+    want <- if (!is.null(chosen) && id %in% chosen$series_id) {
+      chosen$model[chosen$series_id == id]
+    } else model
+    for (h in horizons) {
+      note <- ""
+      p <- NULL
+      for (m in unique(c(want, "sa_naive", "naive"))) {
+        p <- predict_one(fit, W, j, t0, h, m)
+        if (!is.na(p["pred"])) break
+      }
+      if (m != want) note <- paste0(want, " unavailable (too little recent data), used ", m)
+      rows[[length(rows) + 1]] <- tibble::tibble(
+        series_id = id, origin = W$weeks[t0], h = h,
+        target_week = W$weeks[t0] + 7 * h, model = m,
+        forecast = exp(p[["pred"]]), lo = exp(p[["lo"]]), hi = exp(p[["hi"]]),
+        leader = if (m %in% c("ripple", "blend")) fit$leader_id[j] else NA_character_,
+        note = note
+      )
+    }
+  }
+  dplyr::bind_rows(rows)
+}
+
+# ---- internals ------------------------------------------------------------
+
+wide_log <- function(weekly) {
+  weeks <- seq(min(weekly$week), max(weekly$week), by = 7)
+  ids <- sort(unique(weekly$series_id))
+  y <- matrix(NA_real_, length(weeks), length(ids), dimnames = list(NULL, ids))
+  obs <- matrix(FALSE, length(weeks), length(ids), dimnames = list(NULL, ids))
+  ij <- cbind(match(weekly$week, weeks), match(weekly$series_id, ids))
+  y[ij] <- log(weekly$value)
+  obs[ij] <- !is.na(weekly$value) & !(weekly$filled %in% TRUE)
+  list(weeks = weeks, y = y, obs = obs, ids = ids)
+}
+
+shift <- function(x, k) {
+  n <- length(x)
+  if (k >= 0) c(rep(NA, k), x)[seq_len(n)] else c(x, rep(NA, -k))[(1 - k):(n - k)]
+}
+
+roll_median <- function(x, width, min_obs) {
+  n <- length(x)
+  out <- rep(NA_real_, n)
+  for (t in seq_len(n)) {
+    v <- x[max(1, t - width + 1):t]
+    v <- v[!is.na(v)]
+    if (length(v) >= min_obs) out[t] <- stats::median(v)
+  }
+  out
+}
+
+# Everything a forecast needs, estimated from weeks 1..r only. Prediction
+# intervals come from out-of-sample errors: the same models are also fitted
+# on weeks 1..(r - holdout) and used to forecast the `holdout` weeks after
+# that. In-sample residuals would understate real errors. If there is not
+# enough history for a holdout, in-sample residuals are used instead.
+fit_block <- function(W, r, panel, horizons, holdout = 104) {
+  main <- estimate_block(W, r, panel, horizons)
+  hold <- if (r - holdout >= 208) estimate_block(W, r - holdout, panel, horizons) else NULL
+  qs <- list()
+  for (h in horizons) {
+    for (j in seq_len(ncol(W$y))) {
+      for (model in mp_forecast_models()) {
+        key <- paste(model, h, j)
+        e <- numeric()
+        if (!is.null(hold)) {
+          tt <- (r - holdout + 1):(r - h)
+          tt <- tt[W$obs[tt, j] & W$obs[tt + h, j]]
+          p <- predict_vec(hold, W, j, tt, h, model, intervals = FALSE)[, "pred"]
+          e <- W$y[tt + h, j] - p
+          e <- e[!is.na(e)]
+        }
+        if (length(e) < 40) e <- main$insample[[key]]
+        if (length(e) >= 40) qs[[key]] <- stats::quantile(e, c(0.1, 0.9), names = FALSE)
+      }
+    }
+  }
+  main$qs <- qs
+  main
+}
+
+estimate_block <- function(W, r, panel, horizons) {
+  n <- length(W$weeks)
+  m <- ncol(W$y)
+  woy <- iso_week(W$weeks)
+  y_train <- W$y
+  y_train[-seq_len(r), ] <- NA
+
+  prof <- vector("list", m)
+  s <- matrix(NA_real_, n, m)
+  for (j in seq_len(m)) {
+    p <- mp_seasonal_profile(W$weeks[seq_len(r)], exp(y_train[seq_len(r), j]))
+    if (!is.null(p)) {
+      prof[[j]] <- p
+      s[, j] <- p[woy]
+    }
+  }
+  # Features at week t use data up to t only, so the full series can be
+  # used here; training rows below are limited to t + h <= r.
+  d <- W$y - s
+  mu <- apply(d, 2, roll_median, width = 52, min_obs = 13)
+  dev <- d - mu
+  mom <- apply(d, 2, function(x) x - shift(x, 4))
+
+  com <- panel$commodity[match(W$ids, panel$series_id)]
+  leader <- rep(NA_integer_, m)
+  for (j in seq_len(m)) {
+    cand <- setdiff(which(com == com[j]), j)
+    if (length(cand) == 0) next
+    target <- shift(d[, j], -4) - d[, j]
+    ok_t <- seq_len(n) + 4 <= r
+    score <- vapply(cand, function(k) {
+      ok <- ok_t & !is.na(target) & !is.na(mom[, k])
+      if (sum(ok) < 100) return(NA_real_)
+      stats::cor(mom[ok, k], target[ok])
+    }, numeric(1))
+    if (any(score > 0.1, na.rm = TRUE)) leader[j] <- cand[which.max(score)]
+  }
+  lead_mom <- sapply(seq_len(m), function(j) {
+    if (is.na(leader[j])) rep(NA_real_, n) else mom[, leader[j]]
+  })
+  lead_mom <- matrix(lead_mom, n, m)
+
+  coefs <- list()
+  insample <- list()
+  for (h in horizons) {
+    tt <- seq_len(n)
+    in_train <- tt + h <= r
+    for (j in seq_len(m)) {
+      tgt_ok <- in_train & c(W$obs[-seq_len(h), j], rep(FALSE, h))
+      dtarget <- shift(d[, j], -h) - d[, j]
+      err <- list(
+        naive = shift(W$y[, j], -h) - W$y[, j],
+        snaive = shift(W$y[, j], -h) - shift(W$y[, j], 52 - h),
+        sa_naive = dtarget
+      )
+      for (model in c("reversion", "ripple")) {
+        X <- if (model == "reversion") cbind(dev = dev[, j], mom = mom[, j]) else
+          cbind(dev = dev[, j], mom = mom[, j], lead = lead_mom[, j])
+        ok <- tgt_ok & stats::complete.cases(X) & !is.na(dtarget)
+        key <- paste(model, h, j)
+        if (sum(ok) < 52) next
+        fitm <- stats::lm.fit(cbind(1, X[ok, , drop = FALSE]), dtarget[ok])
+        coefs[[key]] <- fitm$coefficients
+        err[[model]] <- rep(NA_real_, n)
+        err[[model]][ok] <- fitm$residuals
+      }
+      if (!is.null(err$reversion)) {
+        lead_err <- if (is.null(err$ripple)) err$reversion else
+          ifelse(is.na(err$ripple), err$reversion, err$ripple)
+        err$blend <- (err$naive + lead_err) / 2
+      }
+      for (model in names(err)) {
+        e <- err[[model]][tgt_ok]
+        insample[[paste(model, h, j)]] <- e[!is.na(e)]
+      }
+    }
+  }
+  list(prof = prof, s = s, d = d, dev = dev, mom = mom, lead_mom = lead_mom,
+       leader = leader, leader_id = ifelse(is.na(leader), NA_character_, W$ids[leader]),
+       coefs = coefs, insample = insample, woy = woy)
+}
+
+# Forecasts for series j from origins tvec, h weeks ahead, one model.
+predict_vec <- function(fit, W, j, tvec, h, model, intervals = TRUE) {
+  k <- length(tvec)
+  na <- matrix(NA_real_, k, 3, dimnames = list(NULL, c("pred", "lo", "hi")))
+  key <- paste(model, h, j)
+  q <- if (intervals) fit$qs[[key]] else c(NA_real_, NA_real_)
+  if (k == 0 || is.null(q)) return(na)
+  y0 <- W$y[tvec, j]
+  prof <- fit$prof[[j]]
+  s_now <- if (is.null(prof)) NA_real_ else prof[iso_week(W$weeks[tvec])]
+  s_then <- if (is.null(prof)) NA_real_ else prof[iso_week(W$weeks[tvec] + 7 * h)]
+  pred <- switch(model,
+    naive = y0,
+    snaive = {
+      idx <- tvec + h - 52
+      out <- rep(NA_real_, k)
+      out[idx >= 1] <- W$y[idx[idx >= 1], j]
+      out
+    },
+    sa_naive = y0 + s_then - s_now,
+    reversion = ,
+    ripple = {
+      b <- fit$coefs[[key]]
+      if (is.null(b)) rep(NA_real_, k) else {
+        X <- cbind(1, fit$dev[tvec, j], fit$mom[tvec, j])
+        if (model == "ripple") X <- cbind(X, fit$lead_mom[tvec, j])
+        y0 + as.vector(X %*% b) + s_then - s_now
+      }
+    },
+    blend = {
+      rip <- predict_vec(fit, W, j, tvec, h, "ripple", intervals = FALSE)[, "pred"]
+      rev <- predict_vec(fit, W, j, tvec, h, "reversion", intervals = FALSE)[, "pred"]
+      (y0 + ifelse(is.na(rip), rev, rip)) / 2
+    }
+  )
+  na[, "pred"] <- pred
+  na[, "lo"] <- pred + q[1]
+  na[, "hi"] <- pred + q[2]
+  na
+}
+
+predict_one <- function(fit, W, j, t, h, model) {
+  predict_vec(fit, W, j, t, h, model)[1, ]
+}
+
+predict_block <- function(fit, W, origins, horizons) {
+  n <- length(W$weeks)
+  parts <- list()
+  for (j in seq_len(ncol(W$y))) {
+    tj <- origins[W$obs[origins, j]]
+    for (h in horizons) {
+      th <- tj[tj + h <= n]
+      th <- th[W$obs[th + h, j]]
+      if (length(th) == 0) next
+      for (model in mp_forecast_models()) {
+        p <- predict_vec(fit, W, j, th, h, model)
+        ld <- if (model %in% c("ripple", "blend")) fit$leader_id[j] else NA_character_
+        parts[[length(parts) + 1]] <- tibble::tibble(
+          series_id = W$ids[j], origin = W$weeks[th], h = as.integer(h), model = model,
+          pred = p[, "pred"], lo = p[, "lo"], hi = p[, "hi"], actual = W$y[th + h, j],
+          leader = ld
+        )
+      }
+    }
+  }
+  if (length(parts) == 0) return(empty_backtest())
+  dplyr::bind_rows(parts)
+}
+
+empty_backtest <- function() {
+  tibble::tibble(series_id = character(), origin = as.Date(character()), h = integer(),
+                 model = character(), pred = numeric(), lo = numeric(), hi = numeric(),
+                 actual = numeric(), leader = character())
+}

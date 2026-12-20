@@ -36,6 +36,16 @@ breadth <- read_csv("breadth")
 episodes <- read_csv("price_episodes", c("start", "end", "peak_week"))
 arrivals <- read_csv("latest_arrivals", c("week", "as_of"))
 coverage <- read_csv("coverage", c("live_last_date", "history_first_date", "history_last_date"))
+spill <- read_csv("spillovers")
+ripple <- read_csv("ripple_watch")
+acc <- read_csv("forecast_accuracy")
+fc <- read_csv("forecasts", c("origin", "target_week"))
+
+market_name <- function(id) {
+  nm <- panel$live_market[match(id, panel$series_id)]
+  ifelse(is.na(nm), id, nm)
+}
+commodity_of <- function(id) panel$commodity[match(id, panel$series_id)]
 
 pct <- function(x) ifelse(is.na(x), "", sprintf("%+.0f%%", 100 * x))
 rs_kg <- function(x) ifelse(is.na(x), "", sprintf("\u20b9%.1f", x / 100))
@@ -133,6 +143,63 @@ if (nrow(flagged) == 0) {
 }
 ```
 
+## Ripple watch
+
+Markets on watch or alert that, in the past, have led other markets. Their
+followers may move next.
+
+```{r ripple, results = "asis"}
+if (nrow(ripple) == 0) {
+  cat("No market that usually leads others is on watch or alert this week.\n")
+} else {
+  for (src in unique(ripple$source)) {
+    r <- ripple[ripple$source == src, ]
+    cat("- **", market_name(src), " ", tolower(r$commodity[1]), "** is on ", r$source_signal[1],
+        " (", r$source_direction[1], ", ", pct(r$source_pct_vs_norm[1]), " vs normal). ",
+        "Markets that usually follow: ",
+        paste0(market_name(r$follower), " (about ", round(100 * r$pass_through), "% of a move within a month",
+               ifelse(r$lag_weeks > 0, paste0(", typically ", r$lag_weeks, " week", ifelse(r$lag_weeks > 1, "s", ""), " later"), ""),
+               "; now ", pct(r$follower_pct_vs_norm), " vs normal)", collapse = ", "),
+        ".\n", sep = "")
+  }
+}
+```
+
+## Next four weeks
+
+```{r forecasts, results = "asis"}
+if (nrow(fc) == 0) {
+  cat("No forecasts this week: no market has reported in the last two weeks.\n")
+} else {
+  cur <- latest[match(unique(fc$series_id), latest$series_id), ]
+  one <- fc[fc$h == 1, ]
+  four <- fc[fc$h == 4, ]
+  ids <- unique(fc$series_id)
+  rng <- function(f, id) {
+    x <- f[f$series_id == id, ]
+    paste0(rs_kg(x$forecast), " (", rs_kg(x$lo), " to ", rs_kg(x$hi), ")")
+  }
+  tab <- data.frame(
+    Commodity = commodity_of(ids),
+    Market = market_name(ids),
+    `Latest / kg` = rs_kg(latest$value[match(ids, latest$series_id)]),
+    `In 1 week` = vapply(ids, function(i) rng(one, i), ""),
+    `In 4 weeks` = vapply(ids, function(i) rng(four, i), ""),
+    check.names = FALSE
+  )
+  tab <- tab[order(tab$Commodity, tab$Market), ]
+  print(knitr::kable(tab, row.names = FALSE, align = "llrrr"))
+  cat("\nBrackets show the 80% range: in backtests, the outcome fell inside it about 8 times in 10.\n")
+  fb <- unique(fc$note[nzchar(fc$note)])
+  if (length(fb) > 0) {
+    cat("\nThe standard forecast model needs at least 13 reported weeks in the past year. Where",
+        "that is not yet available (for example just after the gap between CEDA's archive and",
+        "the live feed), the forecast only applies each market's seasonal pattern to its latest",
+        "price, which is less accurate.\n")
+  }
+}
+```
+
 ## Price charts
 
 The last two years of weekly prices at each market. Watch and alert weeks are
@@ -163,6 +230,40 @@ mp_draw_with_logo(mp_plot_shocks(recent, panel, "Onion", caption = chart_caption
 ```{r potato}
 #| fig-height: !expr fig_h("Potato")
 mp_draw_with_logo(mp_plot_shocks(recent, panel, "Potato", caption = chart_caption), logo)
+```
+
+## Who leads whom
+
+Pairs of markets where one market's price moves reliably come before the
+other's (Granger test, adjusted for multiple comparisons), from weekly data
+since 2008. Pass-through is the share of a move at the leader that shows up
+at the follower within a month.
+
+```{r spillovers, results = "asis"}
+one_way <- spill[spill$leader %in% c(spill$market_a, spill$market_b), ]
+if (nrow(one_way) == 0) {
+  cat("Not enough overlapping history yet.\n")
+} else {
+  a_leads <- one_way$leader == one_way$market_a
+  tab <- data.frame(
+    Commodity = one_way$commodity,
+    Leader = market_name(one_way$leader),
+    Follower = market_name(ifelse(a_leads, one_way$market_b, one_way$market_a)),
+    `Pass-through` = sprintf("%.0f%%", 100 * ifelse(a_leads, one_way$pass_through_a_to_b,
+                                                   one_way$pass_through_b_to_a)),
+    `Same-week correlation` = sprintf("%.2f", one_way$corr_same_week),
+    Weeks = one_way$n_weeks,
+    check.names = FALSE
+  )
+  tab <- tab[order(tab$Commodity, tab$Leader), ]
+  print(knitr::kable(tab, row.names = FALSE, align = "lllrrr"))
+  two <- spill[spill$leader == "two-way", ]
+  if (nrow(two) > 0) {
+    cat("\nMoving together with no clear leader: ",
+        paste0(market_name(two$market_a), " and ", market_name(two$market_b),
+               " (", tolower(two$commodity), ")", collapse = "; "), ".\n", sep = "")
+  }
+}
 ```
 
 ## Supply: arrivals at each market
@@ -260,6 +361,33 @@ if (nrow(missing_live) > 0) {
   alert: |z| at least 2.25; both also need a gap of at least 15%.
 - **Confidence** is low when the baseline relies on older data, such as across
   the gap between CEDA's last update and the start of the live feed.
+
+- **Forecasts.** Each forecast is the average of two: "no change from this
+  week" and a regression that expects prices far from their usual level to
+  drift back, and follows the recent moves of the market that usually leads
+  this one. One week ahead, beating "no change" is hard; the gain grows with
+  the horizon. The table shows typical errors on 2019 to 2025, data that
+  was not used to choose this approach, with every forecast made using only
+  data available at the time.
+
+```{r accuracy, results = "asis"}
+a <- acc[acc$model %in% c("naive", "blend"), ]
+if (nrow(a) > 0) {
+  b <- a[a$model == "blend", ]
+  nv <- a[a$model == "naive", ]
+  nv <- nv[match(b$h, nv$h), ]
+  print(knitr::kable(data.frame(
+    `Weeks ahead` = b$h,
+    `Typical error` = sprintf("%.1f%%", 100 * b$mape),
+    `"No change" error` = sprintf("%.1f%%", 100 * nv$mape),
+    `Error reduction` = sprintf("%.0f%%", 100 * b$skill),
+    `In 80% range` = sprintf("%.0f%%", 100 * b$coverage),
+    Forecasts = b$n,
+    check.names = FALSE
+  ), align = "rrrrrr"))
+  cat("\n")
+}
+```
 
 ```{r calibration, results = "asis"}
 check <- read_csv("event_check")

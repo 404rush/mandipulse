@@ -43,6 +43,25 @@ list(
   ),
   tar_target(latest_arrivals, mp_latest_status(arrival_shocks, panel)),
 
+  # Spillovers between markets, and the markets a current shock may reach
+  tar_target(spillovers, mp_spillovers(weekly_prices, panel)),
+  tar_target(ripple_watch, mp_ripple_watch(latest_prices, spillovers)),
+
+  # Forecasts: walk-forward backtest (about 40 s), then accuracy on
+  # 2019 onwards, the period not used to choose the blend model
+  tar_target(backtest, mp_backtest(weekly_prices, panel, start = "2012-01-02")),
+  tar_target(
+    forecast_accuracy,
+    mp_backtest_summary(backtest[backtest$origin >= as.Date("2019-01-01"), ],
+                        by = c("model", "h"))
+  ),
+  tar_target(
+    forecast_accuracy_by_market,
+    mp_backtest_summary(backtest[backtest$origin >= as.Date("2019-01-01") &
+                                   backtest$model %in% c("naive", "blend"), ])
+  ),
+  tar_target(forecasts, mp_forecast_latest(weekly_prices, panel)),
+
   tar_target(coverage, mp_panel_coverage(panel, live_prices, history_prices)),
 
   tar_target(
@@ -58,6 +77,11 @@ list(
       price_episodes = price_episodes,
       event_check = event_check,
       latest_arrivals = latest_arrivals,
+      spillovers = spillovers,
+      ripple_watch = ripple_watch,
+      forecast_accuracy = forecast_accuracy,
+      forecast_accuracy_by_market = forecast_accuracy_by_market,
+      forecasts = forecasts,
       coverage = coverage
     ), dir = "data/analysis"),
     format = "file"

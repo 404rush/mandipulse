@@ -1,0 +1,106 @@
+# Producer: seasonal prices whose deviations mean-revert (AR(1), phi 0.85).
+# Consumer: copies the producer's deviation 3 weeks later, plus noise.
+ripple_markets <- function(n = 560, seed = 31, phi = 0.85) {
+  set.seed(seed)
+  week <- seq(as.Date("2008-01-07"), by = 7, length.out = n)
+  woy <- as.integer(format(week, "%V"))
+  dev <- as.numeric(stats::filter(rnorm(n + 3, 0, 0.09), phi, method = "recursive"))
+  prod <- log(1200) + 0.3 * sin(2 * pi * woy / 52) + dev[4:(n + 3)]
+  cons <- log(1800) + 0.25 * sin(2 * pi * (woy - 4) / 52) + dev[1:n] + rnorm(n, 0, 0.02)
+  mk <- function(id, y) tibble::tibble(series_id = id, week = week, value = exp(y),
+                                       n_days = 5L, filled = FALSE, implausible = FALSE)
+  dplyr::bind_rows(mk("onion_hub", prod), mk("onion_city", cons))
+}
+ripple_panel <- tibble::tibble(series_id = c("onion_hub", "onion_city"), commodity = "Onion",
+                               role = c("producer", "consumer"), live_market = c("Hub", "City"))
+
+bt_cache <- local({
+  bt <- NULL
+  function() {
+    if (is.null(bt)) bt <<- mp_backtest(ripple_markets(), ripple_panel, start = "2012-01-02")
+    bt
+  }
+})
+
+test_that("the backtest produces every model for every horizon", {
+  bt <- bt_cache()
+  expect_setequal(unique(bt$model), mp_forecast_models())
+  expect_setequal(unique(bt$h), 1:4)
+  expect_true(all(bt$origin >= as.Date("2012-01-02")))
+  expect_true(all(bt$lo <= bt$pred & bt$pred <= bt$hi, na.rm = TRUE))
+})
+
+test_that("mean reversion beats 'no change' on a mean-reverting market", {
+  s <- mp_backtest_summary(mp_backtest(ripple_markets(), ripple_panel)[0, ])
+  expect_equal(nrow(s), 0)
+  s <- mp_backtest_summary(bt_cache())
+  hub4 <- s[s$series_id == "onion_hub" & s$h == 4, ]
+  expect_gt(hub4$skill[hub4$model == "reversion"], 0.1)
+  expect_equal(hub4$skill[hub4$model == "naive"], 0)
+})
+
+test_that("the ripple model uses the hub to forecast the city", {
+  bt <- bt_cache()
+  expect_equal(unique(bt$leader[bt$model == "ripple" & bt$series_id == "onion_city"]), "onion_hub")
+  s <- mp_backtest_summary(bt)
+  city2 <- s[s$series_id == "onion_city" & s$h == 2, ]
+  expect_gt(city2$skill[city2$model == "ripple"],
+            city2$skill[city2$model == "reversion"] + 0.15)
+  chosen <- mp_choose_models(s)
+  expect_equal(chosen$model[chosen$series_id == "onion_city"], "ripple")
+})
+
+test_that("80% intervals cover about 80% of outcomes", {
+  s <- mp_backtest_summary(bt_cache(), by = c("model", "h"))
+  cov <- s$coverage[s$model %in% c("reversion", "ripple")]
+  # Out-of-sample intervals land near 80% (76-78% over ten simulated datasets).
+  expect_true(all(cov > 0.72 & cov < 0.88))
+})
+
+test_that("forecasts never use data from after their origin", {
+  w <- ripple_markets(n = 420)
+  cut <- as.Date("2014-06-02")
+  before <- mp_backtest(w, ripple_panel, start = "2012-01-02", end = cut - 7 * 8)
+
+  w2 <- w
+  later <- w2$week >= cut
+  w2$value[later] <- w2$value[later] * exp(rnorm(sum(later), 0, 1)) # wreck the future
+  after <- mp_backtest(w2, ripple_panel, start = "2012-01-02", end = cut - 7 * 8)
+
+  # Same origins, same predictions and intervals; only targets past the cut
+  # could differ, and none of these reach it.
+  key <- c("series_id", "origin", "h", "model")
+  m <- merge(before, after, by = key)
+  expect_equal(nrow(m), nrow(before))
+  expect_equal(m$pred.x, m$pred.y)
+  expect_equal(m$lo.x, m$lo.y)
+})
+
+test_that("latest forecasts skip stale markets and fall back after a gap", {
+  w <- ripple_markets()
+  last <- max(w$week)
+  # The city stopped reporting 10 weeks ago.
+  w <- w[!(w$series_id == "onion_city" & w$week > last - 70), ]
+  # The hub has a long gap, then a single new week.
+  hub <- w$series_id == "onion_hub"
+  w$value[hub & w$week > last - 7 * 40 & w$week < last] <- NA
+  fc <- mp_forecast_latest(w, ripple_panel)
+  expect_equal(unique(fc$series_id), "onion_hub")
+  expect_equal(fc$h, 1:4)
+  expect_equal(unique(fc$model), "sa_naive")
+  expect_match(fc$note[1], "blend unavailable")
+  expect_true(all(fc$lo < fc$forecast & fc$forecast < fc$hi))
+  expect_equal(fc$target_week, last + 7 * (1:4))
+})
+
+test_that("blend is the average of 'no change' and the ripple forecast", {
+  bt <- bt_cache()
+  city <- bt[bt$series_id == "onion_city" & bt$h == 3, ]
+  wide <- tidyr::pivot_wider(city[, c("origin", "model", "pred")],
+                             names_from = "model", values_from = "pred")
+  expect_equal(wide$blend, (wide$naive + wide$ripple) / 2)
+  hub <- bt[bt$series_id == "onion_hub" & bt$h == 3, ]
+  wide <- tidyr::pivot_wider(hub[, c("origin", "model", "pred")],
+                             names_from = "model", values_from = "pred")
+  expect_equal(wide$blend, (wide$naive + wide$reversion) / 2) # no leader
+})

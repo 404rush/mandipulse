@@ -10,8 +10,9 @@ shocks in Indian wholesale markets (mandis), built in R.
 Tomato, onion and potato make up a small share of India's consumer price
 index, but their prices swing hard enough to move food inflation as a whole.
 Mandi Pulse collects daily wholesale prices, combines them with two decades
-of history, and flags markets where prices are far from what is normal for
-that time of year.
+of history, flags markets where prices are far from what is normal for that
+time of year, warns which markets a shock is likely to reach next, and
+forecasts the next four weeks.
 
 **Read the latest bulletin: <https://404rush.github.io/mandipulse/>**
 
@@ -21,7 +22,7 @@ that time of year.
 |---|---|---|
 | 1 | Fetch, clean, validate and store daily prices | Done |
 | 2 | CEDA history, shock detection, weekly Quarto bulletin on GitHub Pages | Done |
-| 3 | Cross-market spillovers (does Lasalgaon lead Azadpur?) and backtested forecasts | Planned |
+| 3 | Cross-market spillovers (does Lasalgaon lead Azadpur?) and backtested forecasts | Done |
 | 4 | Shiny dashboard, plumber API, Docker | Planned |
 
 ## How it works
@@ -41,7 +42,10 @@ flowchart LR
   subgraph weekly [Every Monday]
     C & E & G --> H[weekly series per market]
     H --> I[shock detection]
-    I --> J[(data/analysis)]
+    H --> L[spillovers]
+    H --> M[forecasts and backtest]
+    I & L --> N[ripple watch]
+    I & M & N --> J[(data/analysis)]
     J --> K[Quarto bulletin on GitHub Pages]
   end
 ```
@@ -124,6 +128,71 @@ pipeline recomputes the table as `data/analysis/event_check.csv`. With
 these thresholds the 2023 tomato crisis raises an alert at all five tomato
 markets, three of them in its first week.
 
+### Spillovers: who leads whom
+
+`mp_spillovers()` takes every pair of markets trading the same crop and
+compares their weekly changes in seasonally adjusted log prices (each
+market's own seasonal pattern is removed first, so a shared monsoon peak is
+not mistaken for a link). For each pair it reports the cross-correlation by
+lag, Granger tests in both directions with Benjamini-Hochberg adjustment,
+and the share of a move that passes through within a month. Interpolated
+weeks are left out.
+
+On 2008-2025 data, every one-way link runs from a producing hub to a city:
+
+| Crop | Leader | Followers (pass-through within a month) |
+|---|---|---|
+| Onion | Lasalgaon | Bangalore (72%), Azadpur, Delhi (71%) |
+| Onion | Pimpalgaon Baswant | Bangalore (73%), Azadpur (65%) |
+| Tomato | Kolar | Bangalore (105%), Pune (80%), Azadpur (54%) |
+| Tomato | Madanapalli | Bangalore (86%), Azadpur (36%) |
+| Potato | Burdwan | Agra (45%), Azadpur (35%) |
+
+For Lasalgaon to Azadpur the Granger test gives q < 10^-17 one way and
+q = 0.35 the other. Lasalgaon and Pimpalgaon, 20 km apart, move together
+(same-week correlation 0.79) with no clear leader.
+
+`mp_ripple_watch()` combines this with the week's signals: when a leading
+market is on watch or alert, the bulletin names the markets that usually
+follow and where they stand now.
+
+### Forecasting
+
+Six models forecast the weekly price 1 to 4 weeks ahead (`?mp_forecast_models`):
+"no change", same week last year, seasonal pattern only, mean reversion
+toward the past-year level, *ripple* (mean reversion plus the recent momentum
+of the market that has best predicted this one), and *blend*, the average of
+"no change" and ripple.
+
+`mp_backtest()` walks forward through history from 2012. Every 26 weeks it
+re-estimates seasonal patterns, regression coefficients and which market
+leads which, using only data up to that week, then forecasts each following
+week from data up to that week. A test corrupts every price after a cut-off
+and checks that no earlier forecast changes. The 80% intervals come from
+each model's errors on the two years before each refit, forecast out of
+sample, because in-sample residuals made them too narrow (70-74% coverage on
+simulated data; 76-78% after the change).
+
+**Results.** One week ahead, "no change" is hard to beat: ripple and mean
+reversion are 3-16% *worse*. The blend was chosen by comparing models on
+2012-2018 and then checked on 2019-2025, which it had not seen:
+
+| Weeks ahead | Blend error | "No change" error | Error reduction | In 80% range |
+|---|---|---|---|---|
+| 1 | 10.1% | 10.3% | 2% | 79% |
+| 2 | 15.3% | 16.5% | 6% | 79% |
+| 3 | 19.3% | 21.8% | 9% | 79% |
+| 4 | 23.3% | 27.3% | 12% | 79% |
+
+Errors are mean absolute percentage errors over about 2,700 forecasts per
+horizon; error reduction is in mean absolute log error. Picking a model per
+market on 2012-2018 did no better on 2019-2025 (it chose the blend for 10 of
+13 markets), so one model is used everywhere. Gains are largest for tomato.
+
+The model needs 13 reported weeks in the past year. Until the live feed has
+that many after the gap since CEDA's last update, forecasts fall back to the
+seasonal pattern alone and the bulletin says so.
+
 ## Setup
 
 1. **data.gov.in key.** Add it under **Settings > Secrets and variables >
@@ -168,8 +237,11 @@ devtools::test()
 
 Every test runs offline. Both APIs are replaced by fake servers built with
 `httr2::local_mocked_responses()`, covering paging, CEDA's response format
-and its "no data" replies. Shock detection is tested on synthetic series
-where the right answer is known.
+and its "no data" replies. Shock detection, spillovers and forecasts are
+tested on synthetic series where the right answer is known: a planted
+two-week lead, a mean-reverting market, a city that copies its hub three
+weeks later, and a check that forecasts never use data from after their
+origin.
 
 ## Repository layout
 
@@ -180,6 +252,8 @@ R/                  package functions
   panel.R             market panel and name-to-ID matching
   series.R            stitching sources into weekly series
   shocks.R            seasonal norms, z-scores, signals
+  spillover.R         who leads whom, ripple watch
+  forecast.R          forecast models and walk-forward backtest
   analysis.R plot.R   episodes, outputs, charts
 tests/testthat/     unit tests, fixtures and fake servers
 _targets.R          daily pipeline
