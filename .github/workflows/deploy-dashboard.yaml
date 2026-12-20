@@ -64,6 +64,14 @@ jobs:
           # rsconnect finds dependencies from library() calls in app.R.
           printf 'library(shiny)\nlibrary(bslib)\nlibrary(ggplot2)\nlibrary(png)\nmandipulse::mp_app()\n' > deploy/app.R
           Rscript -e '
+            # Packages installed from Posit Package Manager are labelled
+            # "RSPM". rsconnect turns that label into a download URL only if
+            # a repository of that name is set; without this, shinyapps.io
+            # is told to download from "RSPM/src/contrib/...".
+            options(repos = c(
+              CRAN = "https://cloud.r-project.org",
+              RSPM = "https://packagemanager.posit.co/cran/latest"
+            ))
             rsconnect::setAccountInfo(Sys.getenv("SHINYAPPS_ACCOUNT"),
                                       Sys.getenv("SHINYAPPS_TOKEN"),
                                       Sys.getenv("SHINYAPPS_SECRET"))
