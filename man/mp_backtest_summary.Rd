@@ -15,8 +15,10 @@ mp_backtest_summary(bt, by = c("series_id", "model", "h"))
 \value{
 One row per group with \code{n}, \code{mape} (mean absolute percentage
 error), \code{skill} (1 minus the model's mean absolute log error divided
-by the naive model's, so 0.1 means 10\% smaller errors than "no change")
-and \code{coverage} of the 80\% intervals.
+by the naive model's, so 0.1 means 10\% smaller errors than "no change"),
+\code{coverage} of the 80\% intervals and their mean \code{interval_score}
+(Gneiting and Raftery, 2007, on the log scale: interval width plus a
+penalty for outcomes outside it; lower is better).
 }
 \description{
 Models are compared on the same cases only: a series, origin and horizon

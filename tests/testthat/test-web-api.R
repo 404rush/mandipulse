@@ -190,3 +190,40 @@ test_that("the API answers over HTTP", {
   twice <- get("forecast?market=onion_azadpur&market=tomato_azadpur")
   expect_equal(httr2::resp_status(twice), 400)
 })
+
+test_that("the all-India endpoints filter by commodity, state and signal", {
+  d <- mp_load_dashboard(fixture_source(), ttl = 0)
+  all <- mp_api_india(d)
+  expect_equal(nrow(all), nrow(d$india))
+  on <- mp_api_india(d, "onion")
+  expect_true(all(on$commodity == "Onion"))
+  flagged <- mp_api_india(d, state = "karnataka", signal = "flagged")
+  expect_setequal(flagged$name, c("Kolar APMC", "Mulbagal APMC"))
+  expect_equal(flagged$price_rs_kg[flagged$name == "Kolar APMC"], 9.3)
+  expect_equal(nrow(mp_api_india(d, "tomato", signal = "watch")), 0)
+
+  e <- tryCatch(mp_api_india(d, state = "Atlantis"), mp_api_error = function(e) e)
+  expect_equal(e$status, 404)
+  e <- tryCatch(mp_api_india(d, signal = "panic"), mp_api_error = function(e) e)
+  expect_equal(e$status, 400)
+  e <- tryCatch(mp_api_india(d, state = c("Kerala", "Goa")), mp_api_error = function(e) e)
+  expect_equal(e$status, 400)
+
+  st <- mp_api_india_states(d, "onion")
+  expect_equal(st$state, c("Maharashtra", "Karnataka"))
+  expect_equal(st$median_pct_vs_normal[1], 22.5)
+})
+
+test_that("a data folder from before version 1.1.0 is not a failed load", {
+  dir <- withr::local_tempdir()
+  file.copy(fixture_source(), dir, recursive = TRUE)
+  src <- file.path(dir, "data")
+  for (f in c("india_latest", "india_states", "event_thresholds", "event_leave_one_out",
+              "arrival_check")) {
+    unlink(file.path(src, "analysis", paste0(f, ".csv")))
+  }
+  d <- mp_load_dashboard(src, ttl = 0)
+  expect_length(d$missing, 0)
+  expect_equal(nrow(d$india), 0)
+  expect_equal(nrow(mp_api_india(d)), 0)
+})

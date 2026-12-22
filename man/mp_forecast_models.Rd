@@ -26,6 +26,13 @@ to come back down.
 \item \code{ripple}: as \code{reversion}, plus the 4-week momentum of the market whose
 past moves best predicted this one (chosen from past data only). This
 is how a shock at a producing hub can warn a consuming city.
+\item \code{ets} and \code{arima}: standard benchmarks from the forecasting literature,
+on the seasonally adjusted log price. \code{ets} is simple exponential
+smoothing (ETS(A,N,N), the same model as ARIMA(0,1,1)); \code{arima} is
+ARIMA(1,1,0), which carries part of the latest weekly change forward.
+Both are fitted with \code{\link[stats:arima]{stats::arima()}} at each refit, on data up to the
+refit week. If a fit fails, \code{ets} falls back to the latest value and
+\code{arima} to no change, so they never drop cases from the comparison.
 \item \code{blend}: the average of \code{naive} and \code{ripple} (or \code{reversion} for a
 market without a leader). This is the production model. Chosen by
 backtesting on 2012-2018 and confirmed on 2019-2025, where it beat

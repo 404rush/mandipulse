@@ -172,11 +172,11 @@ mp_panel_coverage <- function(panel, live = tibble::tibble(), history = tibble::
   live_keys <- if (nrow(live) > 0) {
     paste(norm_key(live$commodity), norm_key(live$state), market_key(live$market))
   } else character()
+  pkeys <- panel_live_keys(panel)
 
   rows <- lapply(seq_len(nrow(panel)), function(i) {
     p <- panel[i, ]
-    key <- paste(norm_key(p$commodity), norm_key(p$live_state), market_key(p$live_market))
-    hit <- live_keys == key
+    hit <- live_keys %in% pkeys$key[pkeys$series_id == p$series_id]
     cand <- character()
     if (nrow(live) > 0) {
       same <- norm_key(live$state) == norm_key(p$live_state) &
@@ -201,6 +201,23 @@ mp_panel_coverage <- function(panel, live = tibble::tibble(), history = tibble::
 }
 
 norm_key <- function(x) gsub("[^a-z0-9]", "", tolower(x))
+
+# Every live name a panel series answers to: `live_market` plus the
+# "|"-separated `live_aliases` (names change, as when Agmarknet moved to its
+# new portal in November 2025 and "Bangalore" became "Bengaluru APMC").
+panel_live_keys <- function(panel) {
+  aliases <- if ("live_aliases" %in% names(panel)) panel$live_aliases else rep(NA, nrow(panel))
+  names_list <- Map(function(m, a) {
+    extra <- if (is.na(a) || !nzchar(a)) character() else trimws(strsplit(a, "|", fixed = TRUE)[[1]])
+    unique(c(m, extra))
+  }, panel$live_market, aliases)
+  n <- lengths(names_list)
+  tibble::tibble(
+    series_id = rep(panel$series_id, n),
+    key = paste(rep(norm_key(panel$commodity), n), rep(norm_key(panel$live_state), n),
+                market_key(unlist(names_list)))
+  )
+}
 
 # Market names for matching: as norm_key(), but without the word "APMC",
 # which data.gov.in adds before or after some names.

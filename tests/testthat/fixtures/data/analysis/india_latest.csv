@@ -1,0 +1,7 @@
+"series_id","commodity","state","district","market","week","value","norm_value","pct_vs_norm","z","signal","direction","confidence","status","weeks_since_data"
+"onion|maharashtra|lasalgaon","Onion","Maharashtra","Nashik","APMC Lasalgaon","2026-12-21",2351,1850,0.271,2.41,"alert","spike","high","ok",0
+"onion|maharashtra|satana","Onion","Maharashtra","Nashik","APMC Satana","2026-12-21",2005,1700,0.179,1.62,"watch","spike","high","ok",0
+"onion|karnataka|bengaluru","Onion","Karnataka","Bengaluru","Bengaluru APMC","2026-12-21",2600,2500,0.04,0.31,"normal","","high","ok",0
+"onion|haryana|newgrainmarketfaridabad","Onion","Haryana","Faridabad","New Grain Market , Faridabad APMC","2026-12-21",1850,"","","","","","","insufficient_history",0
+"tomato|karnataka|kolar","Tomato","Karnataka","Kolar","Kolar APMC","2026-12-21",930,1600,-0.419,-2.6,"alert","crash","high","ok",0
+"tomato|karnataka|mulbagal","Tomato","Karnataka","Kolar","Mulbagal APMC","2026-12-14",800,1400,-0.43,-2.3,"alert","crash","low","ok",1

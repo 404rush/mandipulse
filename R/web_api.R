@@ -12,8 +12,11 @@
 #' | `GET /forecast?market=` | Forecasts 1 to 4 weeks ahead with 80% ranges |
 #' | `GET /series?market=&weeks=` | Recent weekly prices, norm and signals |
 #' | `GET /leaders?commodity=` | Which markets lead which |
+#' | `GET /india?commodity=&state=&signal=` | Every market in India with a current reading |
+#' | `GET /india/states?commodity=` | Watches and alerts per state |
 #'
-#' Markets are identified by series ID, such as `onion_azadpur`. Prices
+#' Panel markets are identified by series ID, such as `onion_azadpur`;
+#' all-India markets by `commodity|state|market`. Prices
 #' are in rupees per kg.
 #'
 #' @param source,ttl Passed to [mp_load_dashboard()].
@@ -59,6 +62,12 @@ mp_api <- function(source = mp_data_source(), ttl = 3600) {
     }), comments = "Recent weekly prices, seasonal norm and signals for one market") |>
     plumber::pr_get("/leaders", route(function(d, commodity = NULL) mp_api_leaders(d, commodity)),
                     comments = "Pairs of markets where one reliably moves first") |>
+    plumber::pr_get("/india", route(function(d, commodity = NULL, state = NULL, signal = NULL) {
+      mp_api_india(d, commodity, state, signal)
+    }), comments = "Every market in India with a current reading against its seasonal norm") |>
+    plumber::pr_get("/india/states", route(function(d, commodity = NULL) {
+      mp_api_india_states(d, commodity)
+    }), comments = "Markets on watch or alert, per state") |>
     plumber::pr_set_api_spec(function(spec) {
       spec$info$title <- "Mandi Pulse API"
       spec$info$description <- paste(
@@ -213,6 +222,58 @@ mp_api_leaders <- function(d, commodity = NULL) {
     granger_q = signif(ifelse(a_leads, s$granger_q_a_to_b, s$granger_q_b_to_a), 2),
     weeks_of_data = s$n_weeks
   )
+}
+
+#' @rdname mp_api_handlers
+#' @param state Optional state name (any case).
+#' @param signal Optional signal: `alert`, `watch`, `normal` or `flagged`
+#'   (watch or alert).
+#' @export
+mp_api_india <- function(d, commodity = NULL, state = NULL, signal = NULL) {
+  x <- d$india
+  if (!is.null(commodity)) x <- x[tolower(x$commodity) == check_commodity(d, commodity), ]
+  if (!is.null(state)) {
+    state <- one_value(state, "state")
+    if (!tolower(state) %in% tolower(d$india$state)) {
+      api_error(404, paste0("No current data for state '", shorten(state), "'."))
+    }
+    x <- x[tolower(x$state) == tolower(state), ]
+  }
+  if (!is.null(signal)) {
+    signal <- tolower(one_value(signal, "signal"))
+    allowed <- c("alert", "watch", "normal", "flagged")
+    if (!signal %in% allowed) {
+      api_error(400, paste0("signal must be one of: ", paste(allowed, collapse = ", "), "."))
+    }
+    keep <- if (signal == "flagged") c("watch", "alert") else signal
+    x <- x[x$signal %in% keep, ]
+  }
+  data.frame(
+    market = x$series_id,
+    commodity = x$commodity,
+    state = x$state,
+    district = x$district,
+    name = x$market,
+    week = format(x$week),
+    price_rs_kg = round(x$value / 100, 2),
+    normal_rs_kg = round(x$norm_value / 100, 2),
+    pct_vs_normal = round(100 * x$pct_vs_norm, 1),
+    z = round(x$z, 2),
+    signal = x$signal,
+    direction = x$direction,
+    confidence = x$confidence,
+    status = x$status
+  )
+}
+
+#' @rdname mp_api_handlers
+#' @export
+mp_api_india_states <- function(d, commodity = NULL) {
+  x <- d$india_states
+  if (!is.null(commodity)) x <- x[tolower(x$commodity) == check_commodity(d, commodity), ]
+  x$median_pct_vs_norm <- round(100 * x$median_pct_vs_norm, 1)
+  names(x)[names(x) == "median_pct_vs_norm"] <- "median_pct_vs_normal"
+  as.data.frame(x)
 }
 
 api_error <- function(status, message) {

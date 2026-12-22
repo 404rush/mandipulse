@@ -16,9 +16,12 @@ list(
   tar_target(panel, mp_load_panel(), cue = always),
   tar_target(history_prices, mp_read_history("data/history", "prices"), cue = always),
   tar_target(history_arrivals, mp_read_history("data/history", "quantities"), cue = always),
+  # Daily feed, manual exports and the data.gov.in backfill
+  # (scripts/ogd_backfill.R). The same record from two sources counts once.
   tar_target(
     live_prices,
-    dplyr::bind_rows(mp_read_store("data/raw"), mp_read_agmarknet_dir("data/manual")),
+    mp_combine_prices(mp_read_store("data/raw"), mp_read_agmarknet_dir("data/manual"),
+                      mp_read_ogd("data/ogd")),
     cue = always
   ),
 
@@ -30,6 +33,8 @@ list(
   tar_target(breadth, mp_breadth(latest_prices)),
   tar_target(price_episodes, mp_shock_episodes(price_shocks)),
   tar_target(event_check, mp_event_check(price_shocks, panel)),
+  # Thresholds checked out of sample: leave one crisis out at a time
+  tar_target(event_validation, mp_event_validation(price_shocks, panel)),
 
   # Arrivals (CEDA only, so they lag behind prices)
   tar_target(daily_arrivals, mp_arrivals_daily(panel, history_arrivals)),
@@ -42,6 +47,16 @@ list(
     mp_detect_shocks(weekly_arrivals, labels = c(up = "glut", down = "shortfall"))
   ),
   tar_target(latest_arrivals, mp_latest_status(arrival_shocks, panel)),
+  # Do arrival shortfalls come before price spikes?
+  tar_target(arrival_check, mp_arrival_check(price_shocks, arrival_shocks, panel)),
+
+  # All India: every market with enough history, not just the panel.
+  # Two years is the minimum for a seasonal norm here (the panel uses three).
+  tar_target(india, mp_india_daily(live_prices)),
+  tar_target(india_weekly, mp_weekly_series(india$daily, "modal_price")),
+  tar_target(india_shocks, mp_detect_shocks(india_weekly, min_weeks = 104)),
+  tar_target(india_latest, mp_india_latest(india_shocks, india$info)),
+  tar_target(india_states, mp_india_states(india_latest)),
 
   # Spillovers between markets, and the markets a current shock may reach
   tar_target(spillovers, mp_spillovers(weekly_prices, panel)),
@@ -76,6 +91,11 @@ list(
       breadth = breadth,
       price_episodes = price_episodes,
       event_check = event_check,
+      event_thresholds = event_validation$thresholds,
+      event_leave_one_out = event_validation$leave_one_out,
+      arrival_check = arrival_check,
+      india_latest = india_latest,
+      india_states = india_states,
       latest_arrivals = latest_arrivals,
       spillovers = spillovers,
       ripple_watch = ripple_watch,

@@ -26,9 +26,12 @@ documentation is at \verb{/__docs__/}.
    \verb{GET /forecast?market=} \tab Forecasts 1 to 4 weeks ahead with 80\% ranges \cr
    \verb{GET /series?market=&weeks=} \tab Recent weekly prices, norm and signals \cr
    \verb{GET /leaders?commodity=} \tab Which markets lead which \cr
+   \verb{GET /india?commodity=&state=&signal=} \tab Every market in India with a current reading \cr
+   \verb{GET /india/states?commodity=} \tab Watches and alerts per state \cr
 }
 
 
-Markets are identified by series ID, such as \code{onion_azadpur}. Prices
+Panel markets are identified by series ID, such as \code{onion_azadpur};
+all-India markets by \code{commodity|state|market}. Prices
 are in rupees per kg.
 }

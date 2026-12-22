@@ -76,6 +76,19 @@ mp_app_ui <- function() {
       )
     ),
     bslib::nav_panel(
+      "All India",
+      bslib::layout_sidebar(
+        sidebar = bslib::sidebar(
+          shiny::selectInput("india_commodity", "Crop", c("Onion", "Tomato", "Potato")),
+          shiny::selectInput("india_state", "State", "All states"),
+          shiny::checkboxInput("india_flagged", "Only markets on watch or alert", TRUE),
+          shiny::uiOutput("india_note")
+        ),
+        card("By state", shiny::tableOutput("india_states")),
+        card("Markets", shiny::tableOutput("india_markets"))
+      )
+    ),
+    bslib::nav_panel(
       "Forecasts",
       card("Next four weeks", shiny::uiOutput("forecast_note"), shiny::tableOutput("forecast_table")),
       card("How accurate are the forecasts?",
@@ -197,6 +210,7 @@ mp_app_server <- function(source = mp_data_source(), ttl = 3600) {
 
     # ---- Market explorer -----------------------------------------------------
     shiny::observeEvent(list(input$commodity, d()), {
+      shiny::req(input$commodity)
       p <- d()$panel
       ids <- p$series_id[p$commodity == input$commodity]
       shiny::updateSelectInput(session, "market",
@@ -293,6 +307,67 @@ mp_app_server <- function(source = mp_data_source(), ttl = 3600) {
         `Typical error` = sprintf("%.1f%%", 100 * b$mape),
         `"No change" error` = sprintf("%.1f%%", 100 * n$mape),
         `In 80% range` = sprintf("%.0f%%", 100 * b$coverage),
+        check.names = FALSE
+      )
+    })
+
+    india_crop <- shiny::reactive(input$india_commodity %||% "Onion")
+    india <- shiny::reactive({
+      x <- d()$india
+      x[x$commodity %in% india_crop(), ]
+    })
+
+    shiny::observe({
+      states <- sort(unique(stats::na.omit(india()$state)))
+      keep <- shiny::isolate(input$india_state)
+      shiny::updateSelectInput(session, "india_state", choices = c("All states", states),
+                               selected = if (isTRUE(keep %in% states)) keep else "All states")
+    })
+
+    output$india_note <- shiny::renderUI({
+      x <- india()
+      ok <- sum(x$status %in% "ok")
+      shiny::p(class = "mp-muted mt-2",
+               sprintf("%d markets reported %s in the last four weeks. %d have the two years",
+                       nrow(x), tolower(india_crop()), ok),
+               "of history needed for a seasonal norm. Every market reporting to Agmarknet",
+               "is included, not just the panel.")
+    })
+
+    output$india_states <- shiny::renderTable({
+      st <- d()$india_states
+      st <- st[st$commodity %in% india_crop(), ]
+      shiny::validate(shiny::need(nrow(st) > 0,
+        "No market has enough history yet. Run the ogd-backfill workflow to build it."))
+      data.frame(
+        State = st$state,
+        Markets = st$markets,
+        `Alerts up` = st$alerts_up,
+        `Alerts down` = st$alerts_down,
+        `Watches up` = st$watches_up,
+        `Watches down` = st$watches_down,
+        `Median vs normal` = pct(st$median_pct_vs_norm),
+        check.names = FALSE
+      )
+    })
+
+    output$india_markets <- shiny::renderTable({
+      x <- india()
+      x <- x[x$status %in% "ok", ]
+      state <- input$india_state %||% "All states"
+      if (!state %in% c("", "All states")) x <- x[x$state %in% state, ]
+      if (isTRUE(input$india_flagged)) x <- x[x$signal %in% c("watch", "alert"), ]
+      shiny::validate(shiny::need(nrow(x) > 0, "No markets match."))
+      x <- utils::head(x, 200)
+      data.frame(
+        Market = x$market,
+        District = x$district,
+        State = x$state,
+        Week = format(x$week, "%d %b"),
+        `Price (per kg)` = rs(x$value),
+        `Normal` = rs(x$norm_value),
+        `vs normal` = pct(x$pct_vs_norm),
+        Signal = ifelse(is.na(x$signal), "", x$signal),
         check.names = FALSE
       )
     })

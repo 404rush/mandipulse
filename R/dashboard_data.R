@@ -30,7 +30,8 @@ mp_data_source <- function() {
 #' @param ttl Cache lifetime in seconds. Use 0 to force a reload.
 #' @param retry Seconds before a partial load is tried again.
 #' @return A list of tibbles (`latest`, `recent`, `forecasts`, `spillovers`,
-#'   `ripple`, `accuracy`, `breadth`, `episodes`, `panel`) plus `as_of`
+#'   `ripple`, `accuracy`, `breadth`, `episodes`, `india`, `india_states`,
+#'   `thresholds`, `leave_one_out`, `arrival_check`, `panel`) plus `as_of`
 #'   (the latest data week), `source`, `loaded_at` and `missing` (the
 #'   tables that could not be read, if any).
 #' @export
@@ -51,7 +52,9 @@ mp_load_dashboard <- function(source = mp_data_source(), ttl = 3600, retry = 60)
       warning = function(w) NULL
     )
     if (is.null(df)) {
-      missing <<- c(missing, name)
+      # Newer tables may not exist yet in an older data folder; their
+      # absence is not a failed load.
+      if (!name %in% .dash_optional) missing <<- c(missing, name)
       df <- data.frame()
     }
     # Add any expected column the file lacks, so code reading it never
@@ -69,6 +72,11 @@ mp_load_dashboard <- function(source = mp_data_source(), ttl = 3600, retry = 60)
     accuracy = get("forecast_accuracy"),
     breadth = get("breadth"),
     episodes = get("price_episodes", c("start", "end", "peak_week")),
+    india = get("india_latest", "week"),
+    india_states = get("india_states"),
+    thresholds = get("event_thresholds"),
+    leave_one_out = get("event_leave_one_out"),
+    arrival_check = get("arrival_check"),
     panel = mp_panel()
   )
   if (length(missing) && !is.null(hit) && !length(hit$missing)) {
@@ -109,9 +117,24 @@ mp_load_dashboard <- function(source = mp_data_source(), ttl = 3600, retry = 60)
   ripple_watch = c("commodity", "source", "source_signal", "source_direction",
                    "source_pct_vs_norm", "follower", "lag_weeks", "pass_through",
                    "follower_pct_vs_norm"),
-  forecast_accuracy = c("model", "h", "n", "mape", "skill", "coverage"),
+  forecast_accuracy = c("model", "h", "n", "mape", "skill", "coverage", "interval_score"),
   breadth = c("commodity", "markets", "current", "alerts", "watches", "up", "down",
               "low_confidence", "median_pct_vs_norm"),
   price_episodes = c("series_id", "direction", "start", "end", "weeks", "peak_week",
-                     "peak_pct_vs_norm", "peak_z")
+                     "peak_pct_vs_norm", "peak_z"),
+  india_latest = c("series_id", "commodity", "state", "district", "market", "week", "value",
+                   "norm_value", "pct_vs_norm", "z", "signal", "direction", "confidence",
+                   "status", "weeks_since_data"),
+  india_states = c("commodity", "state", "markets", "alerts_up", "alerts_down",
+                   "watches_up", "watches_down", "median_pct_vs_norm"),
+  event_thresholds = c("z_threshold", "cases", "alarm_episodes", "recall", "precision", "f1"),
+  event_leave_one_out = c("event", "commodity", "threshold_chosen_without_it", "cases",
+                          "share_caught", "median_weeks_after_start"),
+  arrival_check = c("commodity", "markets", "shortfall_starts", "spike_after_shortfall",
+                    "spike_base_rate", "lift", "median_lead_weeks")
 )
+
+# Tables added in version 1.1.0. A data folder from before then lacks them,
+# which is not an error.
+.dash_optional <- c("india_latest", "india_states", "event_thresholds",
+                    "event_leave_one_out", "arrival_check")

@@ -1,7 +1,8 @@
 #' Combine CEDA history and live prices into one daily series per market
 #'
 #' * CEDA rows are matched to the panel by `market_id`; live and manually
-#'   downloaded rows by commodity, state and market name, ignoring case,
+#'   downloaded rows by commodity, state and market name (`live_market` or
+#'   any of the "|"-separated `live_aliases`), ignoring case,
 #'   punctuation and the word "APMC" (data.gov.in writes both "Agra APMC"
 #'   and "APMC Azadpur"). Sub-yards such as "Lasalgaon(Niphad)" stay
 #'   separate markets.
@@ -27,11 +28,10 @@ mp_series_daily <- function(panel, history = tibble::tibble(), live = tibble::ti
 
   live_part <- if (nrow(live) > 0) {
     key_live <- paste(norm_key(live$commodity), norm_key(live$state), market_key(live$market))
-    key_panel <- paste(norm_key(panel$commodity), norm_key(panel$live_state),
-                       market_key(panel$live_market))
-    idx <- match(key_live, key_panel)
+    pkeys <- panel_live_keys(panel)
+    idx <- match(key_live, pkeys$key)
     keep <- !is.na(idx)
-    tibble::tibble(series_id = panel$series_id[idx[keep]],
+    tibble::tibble(series_id = pkeys$series_id[idx[keep]],
                    date = as.Date(live$arrival_date[keep]),
                    modal_price = live$modal_price[keep], source = "agmarknet")
   } else empty_daily()

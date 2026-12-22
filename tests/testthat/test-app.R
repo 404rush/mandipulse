@@ -58,10 +58,15 @@ test_that("every output still renders when tables fail to load", {
                  "forecast_accuracy", "breadth", "price_episodes")) {
     unlink(file.path(src, "analysis", paste0(name, ".csv")))
   }
+  for (name in c("india_latest", "india_states")) {
+    unlink(file.path(src, "analysis", paste0(name, ".csv")))
+  }
   outs <- c("as_of", "crop_boxes", "flagged", "ripple", "network", "market_plot",
             "market_latest", "market_forecast", "forecast_table", "forecast_note",
-            "accuracy", "data_info", "market_links")
+            "accuracy", "data_info", "market_links", "india_note", "india_states",
+            "india_markets")
   shiny::testServer(mp_app_server(src, ttl = 0), {
+    session$setInputs(india_commodity = "Onion", india_state = "All states", india_flagged = TRUE)
     session$setInputs(net_commodity = "Onion", commodity = "Onion", weeks = 104)
     session$setInputs(market = "onion_azadpur")
     for (o in outs) {
@@ -82,4 +87,27 @@ test_that("the network chart draws producers, consumers and links", {
   n_curves <- sum(vapply(built$data, function(x) "curvature" %in% names(x) || "xend" %in% names(x), logical(1)))
   expect_gte(n_curves, 1)
   expect_null(mp_plot_network(d$panel, d$spillovers, d$latest, "Garlic"))
+})
+
+test_that("the All India page lists flagged markets and filters by state", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  shiny::testServer(mp_app_server(test_path("fixtures", "data"), ttl = 0), {
+    session$setInputs(india_commodity = "Tomato", india_state = "All states", india_flagged = TRUE)
+    html <- output$india_markets
+    expect_match(html, "Kolar APMC")
+    expect_match(html, "Mulbagal APMC")
+    expect_match(output$india_states, "Karnataka")
+    expect_match(output$india_note$html, "2 markets reported tomato")
+
+    session$setInputs(india_commodity = "Onion", india_state = "Maharashtra")
+    html <- output$india_markets
+    expect_match(html, "APMC Lasalgaon")
+    expect_match(html, "23.5 ", fixed = TRUE)   # price per kg (the rupee sign depends on locale)
+    expect_false(grepl("Bengaluru", html))       # other state
+    expect_false(grepl("Faridabad", html))       # no seasonal norm yet
+
+    session$setInputs(india_state = "All states", india_flagged = FALSE)
+    expect_match(output$india_markets, "Bengaluru APMC")
+  })
 })

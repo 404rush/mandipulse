@@ -104,3 +104,33 @@ test_that("blend is the average of 'no change' and the ripple forecast", {
                              names_from = "model", values_from = "pred")
   expect_equal(wide$blend, (wide$naive + wide$reversion) / 2) # no leader
 })
+
+test_that("the ARIMA benchmark finds momentum where weekly changes persist", {
+  # Seasonally adjusted price whose weekly changes are AR(1) with phi 0.6:
+  # carrying the latest change forward must beat "no change".
+  set.seed(8)
+  n <- 520
+  week <- seq(as.Date("2010-01-04"), by = 7, length.out = n)
+  woy <- as.integer(format(week, "%V"))
+  dy <- as.numeric(stats::filter(rnorm(n, 0, 0.04), 0.6, method = "recursive"))
+  y <- log(1500) + 0.2 * sin(2 * pi * woy / 52) + cumsum(dy)
+  w <- tibble::tibble(series_id = "potato_x", week = week, value = exp(y), n_days = 5L,
+                      filled = FALSE, implausible = FALSE)
+  bt <- mp_backtest(w, tibble::tibble(series_id = "potato_x", commodity = "Potato"),
+                    start = "2014-01-06", horizons = 1)
+  mae <- function(m) mean(abs(bt$actual[bt$model == m] - bt$pred[bt$model == m]))
+  # Compared with the same seasonally adjusted forecast without momentum,
+  # ARIMA cuts errors (about 8% here; a noisy seasonal estimate hides the
+  # rest, which is why plain "no change" stays hard to beat).
+  expect_gt(1 - mae("arima") / mae("sa_naive"), 0.05)
+  # ETS cannot use momentum: it does no better than the seasonal forecast.
+  expect_gte(mae("ets"), mae("sa_naive") - 1e-9)
+})
+
+test_that("the interval score rewards narrow intervals that hold the outcome", {
+  expect_equal(interval_score(0, -0.1, 0.1), 0.2)
+  expect_equal(interval_score(0.3, -0.1, 0.1), 0.2 + 10 * 0.2)
+  expect_equal(interval_score(-0.2, -0.1, 0.1), 0.2 + 10 * 0.1)
+  s <- mp_backtest_summary(bt_cache(), by = "model")
+  expect_true(all(s$interval_score > 0))
+})

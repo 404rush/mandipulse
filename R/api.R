@@ -64,6 +64,11 @@ mp_fetch_page <- function(filters = list(), offset = 0, limit = 1000,
   resp <- mp_request(filters, offset, limit, key, resource) |>
     httr2::req_perform()
   body <- httr2::resp_body_json(resp, simplifyVector = TRUE)
+  # data.gov.in can reply 200 with {"error": "Rate limit exceeded"} and no
+  # records. Treating that as "no data" would silently lose a day.
+  if (!is.null(body$error)) {
+    stop("data.gov.in returned an error: ", paste(body$error, collapse = " "), call. = FALSE)
+  }
   list(
     records = mp_parse_response(body),
     total = as.integer(body$total %||% NA_integer_)

@@ -9,6 +9,8 @@
 \alias{mp_api_forecast}
 \alias{mp_api_series}
 \alias{mp_api_leaders}
+\alias{mp_api_india}
+\alias{mp_api_india_states}
 \title{API handlers}
 \usage{
 mp_api_health(d)
@@ -24,6 +26,10 @@ mp_api_forecast(d, market = NULL)
 mp_api_series(d, market, weeks = 104)
 
 mp_api_leaders(d, commodity = NULL)
+
+mp_api_india(d, commodity = NULL, state = NULL, signal = NULL)
+
+mp_api_india_states(d, commodity = NULL)
 }
 \arguments{
 \item{d}{Output of \code{\link[=mp_load_dashboard]{mp_load_dashboard()}}.}
@@ -33,6 +39,11 @@ mp_api_leaders(d, commodity = NULL)
 \item{market}{A series ID such as \code{"onion_azadpur"}.}
 
 \item{weeks}{Number of recent weeks.}
+
+\item{state}{Optional state name (any case).}
+
+\item{signal}{Optional signal: \code{alert}, \code{watch}, \code{normal} or \code{flagged}
+(watch or alert).}
 }
 \value{
 A data frame or list.

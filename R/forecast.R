@@ -14,6 +14,13 @@
 #' * `ripple`: as `reversion`, plus the 4-week momentum of the market whose
 #'   past moves best predicted this one (chosen from past data only). This
 #'   is how a shock at a producing hub can warn a consuming city.
+#' * `ets` and `arima`: standard benchmarks from the forecasting literature,
+#'   on the seasonally adjusted log price. `ets` is simple exponential
+#'   smoothing (ETS(A,N,N), the same model as ARIMA(0,1,1)); `arima` is
+#'   ARIMA(1,1,0), which carries part of the latest weekly change forward.
+#'   Both are fitted with [stats::arima()] at each refit, on data up to the
+#'   refit week. If a fit fails, `ets` falls back to the latest value and
+#'   `arima` to no change, so they never drop cases from the comparison.
 #' * `blend`: the average of `naive` and `ripple` (or `reversion` for a
 #'   market without a leader). This is the production model. Chosen by
 #'   backtesting on 2012-2018 and confirmed on 2019-2025, where it beat
@@ -24,7 +31,7 @@
 #' @return A character vector.
 #' @export
 mp_forecast_models <- function() {
-  c("naive", "snaive", "sa_naive", "reversion", "ripple", "blend")
+  c("naive", "snaive", "sa_naive", "ets", "arima", "reversion", "ripple", "blend")
 }
 
 #' Rolling-origin backtest of the forecast models
@@ -81,8 +88,10 @@ mp_backtest <- function(weekly, panel, horizons = 1:4, start = "2012-01-02",
 #'   `c("model", "h")` for an overall view.
 #' @return One row per group with `n`, `mape` (mean absolute percentage
 #'   error), `skill` (1 minus the model's mean absolute log error divided
-#'   by the naive model's, so 0.1 means 10% smaller errors than "no change")
-#'   and `coverage` of the 80% intervals.
+#'   by the naive model's, so 0.1 means 10% smaller errors than "no change"),
+#'   `coverage` of the 80% intervals and their mean `interval_score`
+#'   (Gneiting and Raftery, 2007, on the log scale: interval width plus a
+#'   penalty for outcomes outside it; lower is better).
 #' @export
 mp_backtest_summary <- function(bt, by = c("series_id", "model", "h")) {
   if (nrow(bt) == 0) return(tibble::tibble())
@@ -102,8 +111,16 @@ mp_backtest_summary <- function(bt, by = c("series_id", "model", "h")) {
       mape = mean(abs(exp(.data$pred - .data$actual) - 1)),
       skill = 1 - mean(abs(.data$actual - .data$pred)) / mean(.data$naive_err),
       coverage = mean(.data$actual >= .data$lo & .data$actual <= .data$hi),
+      interval_score = mean(interval_score(.data$actual, .data$lo, .data$hi)),
       .groups = "drop"
     )
+}
+
+# Interval score for central 80% intervals (Gneiting and Raftery, 2007):
+# the width, plus a penalty of 2 / 0.2 times how far the outcome falls
+# outside. Lower is better. Rewards intervals that are narrow and right.
+interval_score <- function(y, lo, hi, alpha = 0.2) {
+  (hi - lo) + (2 / alpha) * pmax(0, lo - y) + (2 / alpha) * pmax(0, y - hi)
 }
 
 #' Pick each market's model from its backtest
@@ -257,6 +274,7 @@ estimate_block <- function(W, r, panel, horizons) {
   # Features at week t use data up to t only, so the full series can be
   # used here; training rows below are limited to t + h <= r.
   d <- W$y - s
+  bench <- fit_benchmarks(d, r)
   mu <- apply(d, 2, roll_median, width = 52, min_obs = 13)
   dev <- d - mu
   mom <- apply(d, 2, function(x) x - shift(x, 4))
@@ -291,7 +309,9 @@ estimate_block <- function(W, r, panel, horizons) {
       err <- list(
         naive = shift(W$y[, j], -h) - W$y[, j],
         snaive = shift(W$y[, j], -h) - shift(W$y[, j], 52 - h),
-        sa_naive = dtarget
+        sa_naive = dtarget,
+        ets = shift(d[, j], -h) - bench$level[, j],
+        arima = shift(d[, j], -h) - (d[, j] + arima_step(d[, j], bench$phi[j], h))
       )
       for (model in c("reversion", "ripple")) {
         X <- if (model == "reversion") cbind(dev = dev[, j], mom = mom[, j]) else
@@ -316,6 +336,7 @@ estimate_block <- function(W, r, panel, horizons) {
     }
   }
   list(prof = prof, s = s, d = d, dev = dev, mom = mom, lead_mom = lead_mom,
+       level = bench$level, phi = bench$phi,
        leader = leader, leader_id = ifelse(is.na(leader), NA_character_, W$ids[leader]),
        coefs = coefs, insample = insample, woy = woy)
 }
@@ -340,6 +361,11 @@ predict_vec <- function(fit, W, j, tvec, h, model, intervals = TRUE) {
       out
     },
     sa_naive = y0 + s_then - s_now,
+    ets = fit$level[tvec, j] + s_then,
+    arima = {
+      dd <- fit$d[tvec, j]
+      dd + arima_step(fit$d[, j], fit$phi[j], h)[tvec] + s_then
+    },
     reversion = ,
     ripple = {
       b <- fit$coefs[[key]]
@@ -387,6 +413,46 @@ predict_block <- function(fit, W, origins, horizons) {
   }
   if (length(parts) == 0) return(empty_backtest())
   dplyr::bind_rows(parts)
+}
+
+# ETS(A,N,N) and ARIMA(1,1,0) on each seasonally adjusted series, fitted on
+# weeks 1..r. Returns the smoothed level for every week (using data up to
+# that week only) and the AR coefficient per series.
+fit_benchmarks <- function(d, r) {
+  n <- nrow(d)
+  m <- ncol(d)
+  level <- matrix(NA_real_, n, m)
+  phi <- rep(0, m)
+  for (j in seq_len(m)) {
+    train <- d[seq_len(r), j]
+    first <- which(!is.na(d[, j]))[1]
+    if (is.na(first)) next
+    alpha <- 1
+    if (sum(!is.na(train)) >= 104) {
+      ma <- tryCatch(stats::coef(stats::arima(train, order = c(0, 1, 1)))[["ma1"]],
+                     error = function(e) NA_real_)
+      if (is.finite(ma)) alpha <- min(1, max(0.01, 1 + ma))
+      ar <- tryCatch(stats::coef(stats::arima(train, order = c(1, 1, 0)))[["ar1"]],
+                     error = function(e) NA_real_)
+      if (is.finite(ar)) phi[j] <- ar
+    }
+    L <- NA_real_
+    x <- d[, j]
+    for (t in first:n) {
+      L <- if (is.na(x[t])) L else if (is.na(L)) x[t] else alpha * x[t] + (1 - alpha) * L
+      level[t, j] <- L
+    }
+  }
+  list(level = level, phi = phi)
+}
+
+# The ARIMA(1,1,0) forecast of the change over h weeks, for every week:
+# the latest weekly change times phi + phi^2 + ... + phi^h. A missing
+# previous week counts as no change.
+arima_step <- function(x, phi, h) {
+  dx <- x - shift(x, 1)
+  dx[is.na(dx)] <- 0
+  dx * sum(phi^seq_len(h))
 }
 
 empty_backtest <- function() {

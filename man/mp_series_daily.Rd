@@ -21,7 +21,8 @@ quintal), \code{n_lots} and \code{source}.
 \description{
 \itemize{
 \item CEDA rows are matched to the panel by \code{market_id}; live and manually
-downloaded rows by commodity, state and market name, ignoring case,
+downloaded rows by commodity, state and market name (\code{live_market} or
+any of the "|"-separated \code{live_aliases}), ignoring case,
 punctuation and the word "APMC" (data.gov.in writes both "Agra APMC"
 and "APMC Azadpur"). Sub-yards such as "Lasalgaon(Niphad)" stay
 separate markets.

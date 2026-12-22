@@ -40,6 +40,11 @@ spill <- read_csv("spillovers")
 ripple <- read_csv("ripple_watch")
 acc <- read_csv("forecast_accuracy")
 fc <- read_csv("forecasts", c("origin", "target_week"))
+india <- read_csv("india_latest", "week")
+india_states <- read_csv("india_states")
+arrival_check <- read_csv("arrival_check")
+thresholds <- read_csv("event_thresholds")
+loo <- read_csv("event_leave_one_out")
 
 market_name <- function(id) {
   nm <- panel$live_market[match(id, panel$series_id)]
@@ -161,6 +166,60 @@ if (nrow(ripple) == 0) {
                ifelse(r$lag_weeks > 0, paste0(", typically ", r$lag_weeks, " week", ifelse(r$lag_weeks > 1, "s", ""), " later"), ""),
                "; now ", pct(r$follower_pct_vs_norm), " vs normal)", collapse = ", "),
         ".\n", sep = "")
+  }
+}
+```
+
+## All India
+
+Every mandi that reports to Agmarknet, not only the panel above, checked
+against its own seasonal norm. A market needs two years of history for a
+norm.
+
+```{r india, results = "asis"}
+if (nrow(india) == 0) {
+  cat("No all-India data yet. It is built by the `ogd-backfill` workflow.\n")
+} else {
+  cur <- india[india$weeks_since_data <= 2, ]
+  per_crop <- do.call(rbind, lapply(c("Tomato", "Onion", "Potato"), function(cm) {
+    x <- cur[cur$commodity == cm, ]
+    ok <- x[x$status %in% "ok", ]
+    data.frame(
+      Crop = cm,
+      `Markets reporting` = nrow(x),
+      `With a seasonal norm` = nrow(ok),
+      `Alerts (up / down)` = paste(sum(ok$signal %in% "alert" & ok$z > 0),
+                                   sum(ok$signal %in% "alert" & ok$z < 0), sep = " / "),
+      `Watches (up / down)` = paste(sum(ok$signal %in% "watch" & ok$z > 0),
+                                    sum(ok$signal %in% "watch" & ok$z < 0), sep = " / "),
+      `Median vs normal` = if (nrow(ok)) pct(stats::median(ok$pct_vs_norm)) else "",
+      check.names = FALSE
+    )
+  }))
+  print(knitr::kable(per_crop, align = "lrrccr"))
+  cat("\n")
+  if (nrow(india_states) > 0) {
+    hot <- india_states[india_states$alerts_up + india_states$alerts_down > 0, ]
+    hot <- utils::head(hot[order(-(hot$alerts_up + hot$alerts_down)), ], 10)
+    if (nrow(hot) > 0) {
+      cat("\nStates with the most markets on alert:\n\n")
+      print(knitr::kable(data.frame(
+        Crop = hot$commodity, State = hot$state, Markets = hot$markets,
+        `Alerts up` = hot$alerts_up, `Alerts down` = hot$alerts_down,
+        `Median vs normal` = pct(hot$median_pct_vs_norm), check.names = FALSE
+      ), align = "llrrrr"))
+      cat("\n")
+    }
+  }
+  top <- cur[cur$status %in% "ok" & cur$signal %in% "alert", ]
+  top <- utils::head(top[order(-abs(top$z)), ], 15)
+  if (nrow(top) > 0) {
+    cat("\nMarkets furthest from normal:\n\n")
+    print(knitr::kable(data.frame(
+      Crop = top$commodity, Market = top$market, District = top$district, State = top$state,
+      `Price (per kg)` = rs_kg(top$value), Normal = rs_kg(top$norm_value),
+      `vs normal` = pct(top$pct_vs_norm), check.names = FALSE
+    ), align = "llllrrr"))
   }
 }
 ```
@@ -292,6 +351,21 @@ if (nrow(ok) == 0) {
 }
 ```
 
+```{r arrival-lead, results = "asis"}
+al <- arrival_check[arrival_check$commodity == "All", ]
+if (nrow(al) == 1 && !is.na(al$lift)) {
+  cat(sprintf(paste(
+    "\n**Do shortfalls warn of spikes?** Over the whole history of the panel, a price spike",
+    "began within 8 weeks of %d%% of arrival shortfalls, against %d%% of weeks in general:",
+    "%.1f times as often. When a shortfall came first, it came a median of %s weeks before",
+    "the spike. A useful extra warning, not a reliable one. Live arrival figures are not",
+    "published through data.gov.in, so this signal can only be used where CEDA's archive",
+    "is current.\n"),
+    round(100 * al$spike_after_shortfall), round(100 * al$spike_base_rate), al$lift,
+    format(al$median_lead_weeks)))
+}
+```
+
 ## Track record
 
 Past price shocks this method flags in the history, using only data that was
@@ -386,6 +460,13 @@ if (nrow(a) > 0) {
     check.names = FALSE
   ), align = "rrrrrr"))
   cat("\n")
+  bench <- acc[acc$model %in% c("ets", "arima"), ]
+  if (nrow(bench) > 0) {
+    e4 <- function(m) sprintf("%.1f%%", 100 * acc$mape[acc$model == m & acc$h == 4])
+    cat(sprintf(paste("Standard benchmarks on the same forecasts, 4 weeks ahead: exponential",
+                      "smoothing (ETS) %s and ARIMA(1,1,0) %s, against %s for the blend.\n"),
+                e4("ets"), e4("arima"), e4("blend")))
+  }
 }
 ```
 
@@ -408,6 +489,22 @@ if (nrow(check) > 0) {
       sep = ""
     )
   }
+}
+if (nrow(loo) > 0 && nrow(thresholds) > 0) {
+  best <- thresholds[which.max(thresholds$f1), ]
+  pooled <- sum(loo$share_caught * loo$cases, na.rm = TRUE) / sum(loo$cases)
+  same <- all(loo$threshold_chosen_without_it == loo$threshold_chosen_without_it[1])
+  cat(
+    "\n**Out-of-sample check.** Leaving out one crisis at a time, the threshold with the best ",
+    "balance of catching crises and avoiding false alarms (F1) on the other crises was ",
+    if (same) paste0("z = ", loo$threshold_chosen_without_it[1], " every time") else
+      paste0("between z = ", min(loo$threshold_chosen_without_it), " and ",
+             max(loo$threshold_chosen_without_it)),
+    ", and it caught ", round(100 * pooled), "% of the cases of the crisis left out. At z = ",
+    best$z_threshold, ", at least ", round(100 * best$precision),
+    "% of alarm episodes began inside a known crisis (a lower bound: smaller real spikes are not",
+    " on the list).\n", sep = ""
+  )
 }
 ```
 

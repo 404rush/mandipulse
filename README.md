@@ -13,7 +13,9 @@ index, but their prices swing hard enough to move food inflation as a whole.
 Mandi Pulse collects daily wholesale prices, combines them with two decades
 of history, flags markets where prices are far from what is normal for that
 time of year, warns which markets a shock is likely to reach next, and
-forecasts the next four weeks. Results are published as a weekly bulletin,
+forecasts the next four weeks. A panel of 13 key markets gets the full
+treatment; every other mandi in India that reports these crops is checked
+against its own seasonal norm too. Results are published as a weekly bulletin,
 an interactive Shiny dashboard and a REST API, packaged in one Docker image.
 
 **Read the latest bulletin: <https://404rush.github.io/mandipulse/>**  
@@ -27,6 +29,7 @@ an interactive Shiny dashboard and a REST API, packaged in one Docker image.
 | 2 | CEDA history, shock detection, weekly Quarto bulletin on GitHub Pages | Done |
 | 3 | Cross-market spillovers (does Lasalgaon lead Azadpur?) and backtested forecasts | Done |
 | 4 | Shiny dashboard, plumber API, Docker image built and tested in CI | Done |
+| 5 | All-India coverage, history from data.gov.in, arrivals as an early warning, out-of-sample validation and benchmark models | Done (1.1.0) |
 
 ## How it works
 
@@ -39,16 +42,20 @@ flowchart LR
   subgraph once [Once, then monthly while the key is valid]
     D[CEDA API] --> E[(data/history)]
   end
+  subgraph backfill [Once, then daily]
+    O[data.gov.in history API] --> P[(data/ogd)]
+  end
   subgraph manual [By hand, optional]
     F[Agmarknet CSV exports] --> G[(data/manual)]
   end
   subgraph weekly [Every Monday]
-    C & E & G --> H[weekly series per market]
+    C & E & G & P --> H[weekly series per market]
+    C & G & P --> Q[all-India signals]
     H --> I[shock detection]
     H --> L[spillovers]
     H --> M[forecasts and backtest]
     I & L --> N[ripple watch]
-    I & M & N --> J[(data/analysis)]
+    I & M & N & Q --> J[(data/analysis)]
     J --> K[Quarto bulletin on GitHub Pages]
   end
 ```
@@ -72,12 +79,24 @@ Two [targets](https://docs.ropensci.org/targets/) pipelines, declared in
   chain is how the government's own early-warning portal works too. Panel
   names are matched to CEDA's numeric IDs automatically, and every problem
   is reported at once with the closest names CEDA has.
-* **Manual exports.** CEDA's archive lags months behind, and the live feed
-  only started in December 2026. Agmarknet "Daily Price Report" CSVs dropped
-  into `data/manual/` fill that gap for any market.
+* **History for every market** from data.gov.in's "Variety-wise Daily Market
+  Prices" resource: the same Agmarknet records, for every reporting mandi,
+  going back years and updated daily, with the same API key. The
+  `ogd-backfill` workflow fetches one crop and one day per request (about
+  750 records), saves progress as it goes and carries on where it stopped.
+  It fills the gap between CEDA's last date (October 2025) and the live feed
+  (December 2026), and covers markets the daily feed lacks, such as Kolar.
+  About 150 KB per crop per month as Parquet.
+* **Manual exports.** Agmarknet "Daily Price Report" CSVs dropped into
+  `data/manual/` can fill gaps for any market.
+* **Names.** Agmarknet renamed many markets when it moved to a new portal in
+  November 2025 ("Bangalore" became "Bengaluru APMC"). The panel's
+  `live_aliases` column lists other spellings; the coverage table in
+  `data/analysis/` shows any market that matches nothing.
 
-Sources are stitched per market: CEDA up to its last date, then live and
-manual data, never both for the same day. Several varieties or lots at one
+Sources are stitched per market: CEDA up to its last date, then live,
+backfilled and manual data, never CEDA and the others for the same day. A
+record that appears in both the daily feed and the backfill counts once. Several varieties or lots at one
 market on one day become their median modal price.
 
 ### Shock detection
@@ -126,7 +145,26 @@ history:
 | z ≥ 3 | 15% | 9.0 | 0.01 |
 
 The thresholds were chosen from this same table, so these are in-sample
-figures: they describe the trade-off, not future accuracy. The weekly
+figures: they describe the trade-off, not future accuracy.
+
+**Out of sample.** `mp_event_validation()` asks the honest question: had
+the threshold been chosen without a crisis, would it have caught it?
+Leaving out one crisis at a time, it picks the threshold with the best F1
+(the balance of recall and precision) on the other eight, then scores the
+crisis left out. The answer was z = 2.25 all nine times, so the alert
+level does not depend on any single crisis, and it caught 59% of the
+held-out cases (23 of 39). It missed the late-2020 potato spike entirely.
+At that level at least 45% of alarm episodes start inside a known crisis.
+That is a lower bound, because the list of crises leaves out smaller real
+spikes:
+
+| Threshold | Recall | Precision (lower bound) | F1 |
+|---|---|---|---|
+| z ≥ 1.5 | 82% | 17% | 0.28 |
+| z ≥ 2 | 67% | 36% | 0.47 |
+| z ≥ 2.25 | 59% | 45% | 0.51 |
+| z ≥ 2.5 | 36% | 51% | 0.42 |
+| z ≥ 3 | 15% | 67% | 0.25 | The weekly
 pipeline recomputes the table as `data/analysis/event_check.csv`. With
 these thresholds the 2023 tomato crisis raises an alert at all five tomato
 markets, three of them in its first week.
@@ -161,10 +199,12 @@ follow and where they stand now.
 
 ### Forecasting
 
-Six models forecast the weekly price 1 to 4 weeks ahead (`?mp_forecast_models`):
-"no change", same week last year, seasonal pattern only, mean reversion
-toward the past-year level, *ripple* (mean reversion plus the recent momentum
-of the market that has best predicted this one), and *blend*, the average of
+Eight models forecast the weekly price 1 to 4 weeks ahead (`?mp_forecast_models`):
+"no change", same week last year, seasonal pattern only, two standard
+benchmarks (exponential smoothing, ETS, and ARIMA(1,1,0), both fitted with
+`stats::arima()` on the seasonally adjusted price), mean reversion toward
+the past-year level, *ripple* (mean reversion plus the recent momentum of
+the market that has best predicted this one), and *blend*, the average of
 "no change" and ripple.
 
 `mp_backtest()` walks forward through history from 2012. Every 26 weeks it
@@ -188,13 +228,49 @@ reversion are 3-16% *worse*. The blend was chosen by comparing models on
 | 4 | 23.3% | 27.3% | 12% | 79% |
 
 Errors are mean absolute percentage errors over about 2,700 forecasts per
-horizon; error reduction is in mean absolute log error. Picking a model per
+horizon; error reduction is in mean absolute log error. The standard
+benchmarks do worse: 4 weeks ahead, ETS has 25.2% error and ARIMA 25.1%,
+against the blend's 23.3%, and one week ahead both lose to "no change"
+(11.0% and 10.9%). The blend also has a lower interval score (a proper score
+for the 80% ranges that rewards narrow ranges that hold the outcome) than
+"no change" and both benchmarks at every horizon. Picking a model per
 market on 2012-2018 did no better on 2019-2025 (it chose the blend for 10 of
 13 markets), so one model is used everywhere. Gains are largest for tomato.
 
 The model needs 13 reported weeks in the past year. Until the live feed has
 that many after the gap since CEDA's last update, forecasts fall back to the
 seasonal pattern alone and the bulletin says so.
+
+### Arrivals as an early warning
+
+Fewer tonnes reaching a market should push its price up. `mp_arrival_check()`
+tests this on the full CEDA history of the panel: after an arrival
+shortfall begins, does a price spike follow within 8 weeks more often than
+in any week?
+
+| Crop | Shortfalls | Spike within 8 weeks | Any week | Lift | Median lead |
+|---|---|---|---|---|---|
+| Onion | 171 | 15% | 10% | 1.5x | 3 weeks |
+| Tomato | 145 | 23% | 18% | 1.3x | 5 weeks |
+| Potato | 101 | 19% | 7% | 2.8x | 3 weeks |
+| All | 417 | 18% | 12% | 1.5x | 3 weeks |
+
+A shortfall is a useful extra warning, strongest for potato, but most
+shortfalls are not followed by a spike. data.gov.in does not publish
+arrivals, so live use needs CEDA's archive to be current.
+
+### All India
+
+The panel is the core; around it, `mp_india_daily()` turns every saved
+record into one series per market and crop: more than 1,000 markets
+reported in the daily feed's first four days.
+When a market was renamed at the portal move ("Pimpalgaon" to "APMC
+Pimpalgaon Baswant"), the two names are joined only if they are in the same
+district, one contains the other, the old one stopped at most 8 weeks
+before the new one started, and there is exactly one such candidate.
+Each series gets the same shock detection as the panel, with two years of
+history as the minimum (the panel uses three). The bulletin, dashboard and
+API summarise the results by state.
 
 ## Dashboard and API
 
@@ -203,8 +279,9 @@ seasonal pattern alone and the bulletin says so.
 The **dashboard** (`mp_app()`, built with Shiny and bslib) is live at
 <https://404rush.shinyapps.io/mandipulse/> and has four pages:
 this week's signals by crop, with ripple watch and a diagram of which
-markets lead which; a market explorer with forecasts; all forecasts with
-their measured accuracy; and method and credits.
+markets lead which; a market explorer with forecasts; all of India by state
+and market; all forecasts with their measured accuracy; and method and
+credits.
 
 The **API** (`mp_api()`, built with plumber) serves the same results as
 JSON, with interactive documentation at `/__docs__/`:
@@ -218,6 +295,8 @@ JSON, with interactive documentation at `/__docs__/`:
 | `GET /forecast?market=tomato_azadpur` | Forecasts 1 to 4 weeks ahead with 80% ranges |
 | `GET /series?market=onion_lasalgaon&weeks=52` | Recent weekly prices, norm and signals |
 | `GET /leaders?commodity=tomato` | Which markets lead which |
+| `GET /india?commodity=onion&state=Maharashtra&signal=flagged` | Every market in India with a current reading (`signal`: alert, watch, normal or flagged) |
+| `GET /india/states?commodity=onion` | Alerts and watches per state |
 
 ```sh
 curl "http://localhost:8000/forecast?market=tomato_azadpur"
@@ -273,11 +352,17 @@ containers and sets `PORT`.
    save it as `reports/ceda-logo.png`.
 4. **GitHub Pages.** Under **Settings > Pages**, set the source to
    **GitHub Actions**. Then run **Actions > weekly-bulletin > Run workflow**.
-5. **Docker image (automatic).** The `docker` workflow publishes
+5. **History for every market.** Run **Actions > ogd-backfill > Run
+   workflow** with a budget of 300 minutes. It fetches about three years
+   for all three crops from data.gov.in with the same key; if it stops
+   early (time limit or rate limit), run it again and it carries on. After
+   that it runs every day by itself and fetches the last 14 days again,
+   because mandis report late.
+6. **Docker image (automatic).** The `docker` workflow publishes
    `ghcr.io/404rush/mandipulse` on each push to main. To let others pull it,
    open the package under your GitHub profile's **Packages** tab and set its
    visibility to public.
-6. **Hosted dashboard (optional).** See *Running them* above.
+7. **Hosted dashboard (optional).** See *Running them* above.
 
 Locally, copy `.Renviron.example` to `.Renviron`, fill in the keys and
 restart R:
@@ -286,6 +371,7 @@ restart R:
 R -e 'devtools::install()'
 R -e 'targets::tar_make()'                                      # daily fetch
 Rscript scripts/ceda_backfill.R                                 # CEDA history
+OGD_BUDGET_MINUTES=300 Rscript scripts/ogd_backfill.R           # all-market history
 R -e 'Sys.setenv(TAR_PROJECT = "weekly"); targets::tar_make()'  # analysis
 cd reports && quarto render bulletin.qmd                        # bulletin
 ```
@@ -318,29 +404,32 @@ HTTP. The dashboard's server logic is tested with `shiny::testServer()`.
 
 ```
 R/                  package functions
-  api.R ceda.R        data.gov.in and CEDA clients
+  api.R ceda.R ogd.R  data.gov.in, CEDA and history backfill clients
   clean.R validate.R  cleaning and data checks
   panel.R             market panel and name-to-ID matching
   series.R            stitching sources into weekly series
   shocks.R            seasonal norms, z-scores, signals
   spillover.R         who leads whom, ripple watch
   forecast.R          forecast models and walk-forward backtest
+  india.R             every market in India
+  validation.R        out-of-sample threshold check, arrivals as a warning
   analysis.R plot.R   episodes, outputs, charts
   dashboard_data.R    loading results for the dashboard and API
   app.R web_api.R     Shiny dashboard, plumber API
 tests/testthat/     unit tests, fixtures and fake servers
 _targets.R          daily pipeline
 pipelines/weekly.R  weekly analysis pipeline
-scripts/            CEDA download
+scripts/            CEDA and data.gov.in history downloads
 reports/            Quarto bulletin
 inst/app/www/       dashboard assets
 Dockerfile docker/  container image and its entrypoint
 data/raw/           daily snapshots, one folder per arrival date
 data/history/       CEDA history for the panel
+data/ogd/           data.gov.in history for every market, by crop and month
 data/manual/        Agmarknet CSV exports (optional)
 data/analysis/      weekly output tables
-.github/workflows/  checks, daily fetch, CEDA refresh, weekly bulletin,
-                    Docker build and publish, dashboard deploy
+.github/workflows/  checks, daily fetch, history backfill, CEDA refresh,
+                    weekly bulletin, Docker build and publish, dashboard deploy
 ```
 
 ## Data and credits
