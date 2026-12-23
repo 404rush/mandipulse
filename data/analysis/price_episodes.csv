@@ -1,5 +1,5 @@
 "series_id","direction","start","end","weeks","peak_week","peak_pct_vs_norm","peak_z"
-"onion_bangalore","crash",2025-10-27,2025-10-27,1,2025-10-27,-0.7829,-2.7634
+"onion_bangalore","crash",2025-10-27,2025-10-27,1,2025-10-27,-0.7829,-2.7651
 "tomato_azadpur","crash",2025-01-06,2025-04-21,16,2025-03-31,-0.6651,-2.2794
 "tomato_bangalore","spike",2023-07-24,2023-08-07,3,2023-08-07,4.1893,2.3054
 "tomato_madanapalli","spike",2023-07-03,2023-07-31,5,2023-07-31,7.0756,3.176
