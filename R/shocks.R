@@ -18,13 +18,18 @@ mp_seasonal_profile <- function(week, value, min_weeks = 156) {
   runs <- rle(ok)
   ends <- cumsum(runs$lengths)
   starts <- ends - runs$lengths + 1
-  good <- which(runs$values & runs$lengths >= min_weeks)
+  # stl() needs more than two full years (n > 2 * 52), whatever min_weeks says.
+  good <- which(runs$values & runs$lengths >= max(min_weeks, 2 * 52 + 1))
   if (length(good) == 0) return(NULL)
   best <- good[which.max(runs$lengths[good])]
   idx <- starts[best]:ends[best]
 
-  fit <- stats::stl(stats::ts(log(value[idx]), frequency = 52),
-                    s.window = "periodic", robust = TRUE)
+  # One odd series must not stop the whole pipeline: no fit, no profile.
+  fit <- tryCatch(
+    stats::stl(stats::ts(log(value[idx]), frequency = 52), s.window = "periodic", robust = TRUE),
+    error = function(e) NULL
+  )
+  if (is.null(fit)) return(NULL)
   seasonal <- as.numeric(fit$time.series[, "seasonal"])
   trend <- as.numeric(fit$time.series[, "trend"])
   drift <- stats::median(diff(trend, lag = 52)) / 52

@@ -94,3 +94,24 @@ test_that("no data gives empty tables with the right columns", {
   expect_true(all(c("state", "market", "signal") %in% names(latest)))
   expect_equal(nrow(mp_india_states(latest)), 0)
 })
+
+test_that("a market with exactly two years of data does not stop the pipeline", {
+  # stl() refuses a series of exactly 104 weeks ("less than two periods").
+  # This failed the weekly run on 23 Dec 2026.
+  wk <- function(n) seq(as.Date("2023-01-02"), by = 7, length.out = n)
+  set.seed(2)
+  v <- function(n) exp(7.5 + 0.2 * sin(2 * pi * seq_len(n) / 52) + rnorm(n, 0, 0.05))
+  expect_null(mp_seasonal_profile(wk(104), v(104), min_weeks = 104))
+  expect_false(is.null(mp_seasonal_profile(wk(105), v(105), min_weeks = 104)))
+
+  w <- dplyr::bind_rows(
+    tibble::tibble(series_id = "a", week = wk(104), value = v(104)),
+    tibble::tibble(series_id = "b", week = wk(150), value = v(150))
+  )
+  w$n_days <- 5L
+  w$filled <- FALSE
+  w$implausible <- FALSE
+  s <- mp_detect_shocks(w, min_weeks = 104)
+  expect_equal(unique(s$status[s$series_id == "a"]), "insufficient_history")
+  expect_true("ok" %in% s$status[s$series_id == "b"])
+})
