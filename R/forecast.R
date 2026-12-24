@@ -95,16 +95,7 @@ mp_backtest <- function(weekly, panel, horizons = 1:4, start = "2012-01-02",
 #' @export
 mp_backtest_summary <- function(bt, by = c("series_id", "model", "h")) {
   if (nrow(bt) == 0) return(tibble::tibble())
-  complete <- bt |>
-    dplyr::group_by(.data$series_id, .data$model) |>
-    dplyr::filter(any(!is.na(.data$pred))) |>
-    dplyr::group_by(.data$series_id) |>
-    dplyr::mutate(n_models = dplyr::n_distinct(.data$model)) |>
-    dplyr::group_by(.data$series_id, .data$origin, .data$h) |>
-    dplyr::filter(sum(!is.na(.data$pred)) == .data$n_models[1]) |>
-    dplyr::mutate(naive_err = abs(.data$actual - .data$pred[.data$model == "naive"])) |>
-    dplyr::ungroup()
-  complete |>
+  comparable_cases(bt) |>
     dplyr::group_by(dplyr::across(dplyr::all_of(by))) |>
     dplyr::summarise(
       n = dplyr::n(),
@@ -114,6 +105,89 @@ mp_backtest_summary <- function(bt, by = c("series_id", "model", "h")) {
       interval_score = mean(interval_score(.data$actual, .data$lo, .data$hi)),
       .groups = "drop"
     )
+}
+
+# Forecasts every model made: a market, origin and horizon count only if
+# all the models that ever forecast that market have a forecast there.
+comparable_cases <- function(bt) {
+  bt |>
+    dplyr::group_by(.data$series_id, .data$model) |>
+    dplyr::filter(any(!is.na(.data$pred))) |>
+    dplyr::group_by(.data$series_id) |>
+    dplyr::mutate(n_models = dplyr::n_distinct(.data$model)) |>
+    dplyr::group_by(.data$series_id, .data$origin, .data$h) |>
+    dplyr::filter(sum(!is.na(.data$pred)) == .data$n_models[1]) |>
+    dplyr::mutate(naive_err = abs(.data$actual - .data$pred[.data$model == "naive"])) |>
+    dplyr::ungroup()
+}
+
+#' Is one model really better than "no change"? By crop and season
+#'
+#' An average gain can hide a crop or season where a model does worse, and
+#' a small gain may be luck. For every horizon this compares `model` with
+#' the naive forecast overall, for each crop, and for two halves of the
+#' year (June to November, when tomato and onion prices usually peak, and
+#' December to May), on the same forecasts as [mp_backtest_summary()].
+#'
+#' `dm_p` is the p-value of a Diebold-Mariano test (Diebold and Mariano,
+#' 1995) that both forecasts are equally accurate, on absolute log errors.
+#' Errors in the same week are averaged first, because markets move
+#' together, and the variance allows for the overlap of h-week forecasts
+#' (Newey-West, h - 1 lags). Below 0.05, the gain is unlikely to be luck.
+#'
+#' @param bt Output of [mp_backtest()].
+#' @param panel Output of [mp_load_panel()].
+#' @param model Model to compare with "no change".
+#' @return One row per group and horizon: `group_type` (all, crop or
+#'   season), `group`, `h`, `n`, `mape`, `mape_naive`, `skill` and `dm_p`.
+#' @export
+mp_accuracy_breakdown <- function(bt, panel, model = "blend") {
+  empty <- tibble::tibble(group_type = character(), group = character(), h = integer(),
+                          n = integer(), mape = numeric(), mape_naive = numeric(),
+                          skill = numeric(), dm_p = numeric())
+  if (nrow(bt) == 0) return(empty)
+  all <- comparable_cases(bt)
+  cc <- all[all$model == model, ]
+  if (nrow(cc) == 0) return(empty)
+  nv <- all[all$model == "naive", c("series_id", "origin", "h", "pred")]
+  names(nv)[4] <- "pred_naive"
+  cc <- dplyr::left_join(cc, nv, by = c("series_id", "origin", "h"))
+  cc$crop <- panel$commodity[match(cc$series_id, panel$series_id)]
+  month <- as.integer(format(cc$origin, "%m"))
+  cc$season <- ifelse(month %in% 6:11, "June to November", "December to May")
+  groups <- list(all = rep("All", nrow(cc)), crop = cc$crop, season = cc$season)
+  rows <- list()
+  for (gt in names(groups)) {
+    for (g in sort(unique(groups[[gt]]))) {
+      for (h in sort(unique(cc$h))) {
+        x <- cc[groups[[gt]] == g & cc$h == h, ]
+        if (nrow(x) < 30) next
+        err <- abs(x$actual - x$pred)
+        rows[[length(rows) + 1]] <- tibble::tibble(
+          group_type = gt, group = g, h = as.integer(h), n = nrow(x),
+          mape = mean(abs(exp(x$pred - x$actual) - 1)),
+          mape_naive = mean(abs(exp(x$pred_naive - x$actual) - 1)),
+          skill = 1 - mean(err) / mean(x$naive_err),
+          dm_p = dm_test(x$naive_err - err, x$origin, h)
+        )
+      }
+    }
+  }
+  dplyr::bind_rows(rows)
+}
+
+# Diebold-Mariano p-value for a loss difference, averaged within origin
+# weeks, with a Newey-West variance of h - 1 lags.
+dm_test <- function(loss_diff, origin, h) {
+  d <- tapply(loss_diff, origin, mean)
+  n <- length(d)
+  if (n < 10) return(NA_real_)
+  dbar <- mean(d)
+  gamma <- function(k) mean((d[(k + 1):n] - dbar) * (d[1:(n - k)] - dbar))
+  lags <- seq_len(max(0, h - 1))
+  v <- (gamma(0) + 2 * sum(vapply(lags, function(k) (1 - k / h) * gamma(k), numeric(1)))) / n
+  if (!is.finite(v) || v <= 0) return(NA_real_)
+  2 * stats::pnorm(-abs(dbar / sqrt(v)))
 }
 
 # Interval score for central 80% intervals (Gneiting and Raftery, 2007):
@@ -261,6 +335,16 @@ estimate_block <- function(W, r, panel, horizons) {
   woy <- iso_week(W$weeks)
   y_train <- W$y
   y_train[-seq_len(r), ] <- NA
+  # Gap-filled weeks at the end of the training window were interpolated
+  # from a price after week r. Fit nothing on them. (Filled weeks inside
+  # the window only used prices up to r and stay, so the seasonal fit keeps
+  # its unbroken runs.)
+  late_fill <- matrix(FALSE, n, m)
+  for (j in seq_len(m)) {
+    last_real <- utils::tail(which(W$obs[seq_len(r), j]), 1)
+    if (length(last_real) && last_real < r) late_fill[(last_real + 1):r, j] <- TRUE
+  }
+  y_train[late_fill] <- NA
 
   prof <- vector("list", m)
   s <- matrix(NA_real_, n, m)
@@ -274,10 +358,15 @@ estimate_block <- function(W, r, panel, horizons) {
   # Features at week t use data up to t only, so the full series can be
   # used here; training rows below are limited to t + h <= r.
   d <- W$y - s
-  bench <- fit_benchmarks(d, r)
+  bench <- fit_benchmarks(d, r, exclude = late_fill)
   mu <- apply(d, 2, roll_median, width = 52, min_obs = 13)
   dev <- d - mu
   mom <- apply(d, 2, function(x) x - shift(x, 4))
+  # A leader's move counts only in weeks it really reported: a gap-filled
+  # week is interpolated from the leader's next price, which a forecaster
+  # would not yet have.
+  mom_live <- mom
+  mom_live[!W$obs] <- NA
 
   com <- panel$commodity[match(W$ids, panel$series_id)]
   leader <- rep(NA_integer_, m)
@@ -287,14 +376,14 @@ estimate_block <- function(W, r, panel, horizons) {
     target <- shift(d[, j], -4) - d[, j]
     ok_t <- seq_len(n) + 4 <= r
     score <- vapply(cand, function(k) {
-      ok <- ok_t & !is.na(target) & !is.na(mom[, k])
+      ok <- ok_t & !is.na(target) & !is.na(mom_live[, k])
       if (sum(ok) < 100) return(NA_real_)
-      stats::cor(mom[ok, k], target[ok])
+      stats::cor(mom_live[ok, k], target[ok])
     }, numeric(1))
     if (any(score > 0.1, na.rm = TRUE)) leader[j] <- cand[which.max(score)]
   }
   lead_mom <- sapply(seq_len(m), function(j) {
-    if (is.na(leader[j])) rep(NA_real_, n) else mom[, leader[j]]
+    if (is.na(leader[j])) rep(NA_real_, n) else mom_live[, leader[j]]
   })
   lead_mom <- matrix(lead_mom, n, m)
 
@@ -418,13 +507,14 @@ predict_block <- function(fit, W, origins, horizons) {
 # ETS(A,N,N) and ARIMA(1,1,0) on each seasonally adjusted series, fitted on
 # weeks 1..r. Returns the smoothed level for every week (using data up to
 # that week only) and the AR coefficient per series.
-fit_benchmarks <- function(d, r) {
+fit_benchmarks <- function(d, r, exclude = NULL) {
   n <- nrow(d)
   m <- ncol(d)
   level <- matrix(NA_real_, n, m)
   phi <- rep(0, m)
   for (j in seq_len(m)) {
     train <- d[seq_len(r), j]
+    if (!is.null(exclude)) train[exclude[seq_len(r), j]] <- NA
     first <- which(!is.na(d[, j]))[1]
     if (is.na(first)) next
     alpha <- 1

@@ -44,6 +44,9 @@ india <- read_csv("india_latest", "week")
 india_states <- read_csv("india_states")
 arrival_check <- read_csv("arrival_check")
 thresholds <- read_csv("event_thresholds")
+breakdown <- read_csv("forecast_breakdown")
+alert_record <- read_csv("alert_record")
+live_acc <- read_csv("live_accuracy")
 loo <- read_csv("event_leave_one_out")
 
 market_name <- function(id) {
@@ -368,8 +371,10 @@ if (nrow(al) == 1 && !is.na(al$lift)) {
 
 ## Track record
 
-Past price shocks this method flags in the history, using only data that was
-available at the time. Most recent first.
+Past price shocks this method flags in the history, scored as they would
+have looked at the time: each year is judged with a seasonal pattern and
+spread fitted only on the years before it, and gap-filled weeks are not
+scored. Most recent first.
 
 ```{r episodes, results = "asis"}
 if (nrow(episodes) == 0) {
@@ -423,8 +428,10 @@ if (nrow(missing_live) > 0) {
   CEDA's Agmarknet archive. Where several varieties or lots trade at a market on
   one day, their median modal price is used.
 - **Weekly series.** Days are grouped into Monday-to-Sunday weeks. Weeks more
-  than 6 times above or below their neighbours are treated as data entry errors.
-  Gaps of up to 3 weeks are interpolated.
+  than 6 times above or below the weeks on either side are treated as data
+  entry errors (a filter that only looked back would delete real crises, such
+  as the 2023 tomato peak). Gaps of up to 3 weeks are interpolated; forecasts
+  and historical scores never use an interpolated week as if it were known.
 - **Normal.** A robust STL decomposition of each market's history gives its
   seasonal pattern and long-run drift. The norm for a week is that seasonal
   effect plus the market's median level over the previous year (skipping the
@@ -439,10 +446,11 @@ if (nrow(missing_live) > 0) {
 - **Forecasts.** Each forecast is the average of two: "no change from this
   week" and a regression that expects prices far from their usual level to
   drift back, and follows the recent moves of the market that usually leads
-  this one. One week ahead, beating "no change" is hard; the gain grows with
-  the horizon. The table shows typical errors on 2019 to 2025, data that
-  was not used to choose this approach, with every forecast made using only
-  data available at the time.
+  this one. One week ahead, beating "no change" is hard: the gain is about 2%,
+  and not significant for any single crop. It grows with the horizon. The
+  table shows typical errors on 2019 to 2025, data that was not used to
+  choose this approach, with every forecast made using only data available at
+  the time.
 
 ```{r accuracy, results = "asis"}
 a <- acc[acc$model %in% c("naive", "blend"), ]
@@ -468,6 +476,61 @@ if (nrow(a) > 0) {
                 e4("ets"), e4("arima"), e4("blend")))
   }
 }
+if (nrow(breakdown) > 0) {
+  x <- breakdown[breakdown$group_type != "all" & breakdown$h %in% c(1, 4), ]
+  pv <- function(p) ifelse(is.na(p), "", ifelse(p < 0.001, "< 0.001", sprintf("%.3f", p)))
+  cell <- function(g, h) {
+    r <- x[x$group == g & x$h == h, ]
+    if (nrow(r) == 0) "" else sprintf("%+.0f%% (p %s)", 100 * r$skill, pv(r$dm_p))
+  }
+  groups <- unique(x$group)
+  cat("\nError reduction against \"no change\" by crop and season, with the p-value of a",
+      "Diebold-Mariano test (below 0.05: unlikely to be luck):\n\n")
+  print(knitr::kable(data.frame(
+    Group = groups,
+    `1 week ahead` = vapply(groups, cell, character(1), h = 1),
+    `4 weeks ahead` = vapply(groups, cell, character(1), h = 4),
+    check.names = FALSE, row.names = NULL
+  ), align = "lrr"))
+  cat("\n")
+}
+```
+
+## Live record
+
+Backtests can always be rerun with hindsight, so each week's forecasts and
+alerts are also written to a permanent log in the repository
+(`data/log/`), which is only ever appended to. Logged forecasts are scored
+here once their week has come.
+
+```{r live, results = "asis"}
+if (nrow(live_acc) == 0 || all(live_acc$scored == 0)) {
+  n <- if (nrow(live_acc)) sum(live_acc$logged) else 0
+  cat("The log started in December 2026.", n, "forecasts are logged so far; the first ones",
+      "are scored once their target week has a price.\n")
+} else {
+  print(knitr::kable(data.frame(
+    `Weeks ahead` = live_acc$h,
+    Logged = live_acc$logged,
+    Scored = live_acc$scored,
+    `Typical error` = ifelse(is.na(live_acc$mape), "", sprintf("%.1f%%", 100 * live_acc$mape)),
+    `"No change" error` = ifelse(is.na(live_acc$mape_naive), "", sprintf("%.1f%%", 100 * live_acc$mape_naive)),
+    `In 80% range` = ifelse(is.na(live_acc$coverage), "", sprintf("%.0f%%", 100 * live_acc$coverage)),
+    check.names = FALSE
+  ), align = "rrrrrr"))
+  cat("\nA few weeks of live forecasts say little; the gap with the backtest matters once",
+      "there are a few hundred.\n")
+}
+rec <- alert_record[alert_record$commodity == "All", ]
+if (nrow(rec) > 0) {
+  sp <- rec[rec$direction == "spike", ]
+  if (nrow(sp) == 1) {
+    cat(sprintf(paste("\n**Do alerts last?** Of %d spike alerts in the real-time history,",
+                      "%.0f%% still had prices at least 15%% above the alert week's normal 4 weeks",
+                      "later (median price change over those 4 weeks: %+.0f%%)."),
+                sp$alerts, 100 * sp$held, 100 * sp$median_change), "\n")
+  }
+}
 ```
 
 ```{r calibration, results = "asis"}
@@ -484,8 +547,8 @@ if (nrow(check) > 0) {
       round(wch$median_weeks_after_start, 1), " weeks after the crisis began, and the alert level in ",
       round(100 * alr$share_caught), "%. Outside those crises, alerts fire about once every ",
       round(1 / max(alr$false_alarms_per_market_year, 1e-9), 1),
-      " years per market. These thresholds were chosen using the same crises, so treat this as ",
-      "a description of the trade-off rather than a forecast of future accuracy.\n",
+      " years per market. Every alert here is scored as it would have been raised at the ",
+      "time, with each year's norms fitted only on earlier years.\n",
       sep = ""
     )
   }

@@ -66,7 +66,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/analysis
+          git add data/analysis data/log
           if git diff --cached --quiet; then
             echo "No changes."
           else
@@ -74,6 +74,17 @@ jobs:
             git pull --rebase
             git push
           fi
+
+      # Optional: add TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID as repository
+      # secrets to get new alerts on Telegram. Without them this step only
+      # prints what it would send.
+      - name: Send new alerts to Telegram
+        # A Telegram problem must never stop the bulletin being published.
+        continue-on-error: true
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: Rscript scripts/notify_telegram.R
 
       - uses: actions/upload-pages-artifact@v3
         with:

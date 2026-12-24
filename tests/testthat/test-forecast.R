@@ -1,19 +1,3 @@
-# Producer: seasonal prices whose deviations mean-revert (AR(1), phi 0.85).
-# Consumer: copies the producer's deviation 3 weeks later, plus noise.
-ripple_markets <- function(n = 560, seed = 31, phi = 0.85) {
-  set.seed(seed)
-  week <- seq(as.Date("2008-01-07"), by = 7, length.out = n)
-  woy <- as.integer(format(week, "%V"))
-  dev <- as.numeric(stats::filter(rnorm(n + 3, 0, 0.09), phi, method = "recursive"))
-  prod <- log(1200) + 0.3 * sin(2 * pi * woy / 52) + dev[4:(n + 3)]
-  cons <- log(1800) + 0.25 * sin(2 * pi * (woy - 4) / 52) + dev[1:n] + rnorm(n, 0, 0.02)
-  mk <- function(id, y) tibble::tibble(series_id = id, week = week, value = exp(y),
-                                       n_days = 5L, filled = FALSE, implausible = FALSE)
-  dplyr::bind_rows(mk("onion_hub", prod), mk("onion_city", cons))
-}
-ripple_panel <- tibble::tibble(series_id = c("onion_hub", "onion_city"), commodity = "Onion",
-                               role = c("producer", "consumer"), live_market = c("Hub", "City"))
-
 bt_cache <- local({
   bt <- NULL
   function() {
@@ -133,4 +117,30 @@ test_that("the interval score rewards narrow intervals that hold the outcome", {
   expect_equal(interval_score(-0.2, -0.1, 0.1), 0.2 + 10 * 0.1)
   s <- mp_backtest_summary(bt_cache(), by = "model")
   expect_true(all(s$interval_score > 0))
+})
+
+test_that("the accuracy breakdown matches the summary and tests significance", {
+  bt <- bt_cache()
+  br <- mp_accuracy_breakdown(bt, ripple_panel)
+  s <- mp_backtest_summary(bt, by = c("model", "h"))
+  all <- br[br$group_type == "all", ]
+  for (h in 1:4) {
+    expect_equal(all$skill[all$h == h], s$skill[s$model == "blend" & s$h == h])
+    expect_equal(all$mape[all$h == h], s$mape[s$model == "blend" & s$h == h])
+    expect_equal(all$mape_naive[all$h == h], s$mape[s$model == "naive" & s$h == h])
+  }
+  expect_setequal(br$group[br$group_type == "season"], c("June to November", "December to May"))
+  # On these mean-reverting markets the blend's 4-week gain is large and
+  # clearly not luck.
+  expect_lt(all$dm_p[all$h == 4], 0.001)
+  # Comparing a model with itself: no difference, so no p-value.
+  expect_true(is.na(mp_accuracy_breakdown(bt, ripple_panel, model = "naive")$dm_p[1]))
+})
+
+test_that("the Diebold-Mariano test is near uniform under no difference", {
+  set.seed(5)
+  origins <- seq(as.Date("2015-01-05"), by = 7, length.out = 300)
+  p <- replicate(200, dm_test(rnorm(300), origins, 1))
+  expect_lt(abs(mean(p < 0.05) - 0.05), 0.04)
+  expect_lt(dm_test(rnorm(300, 0.3), origins, 1), 0.001)
 })

@@ -89,6 +89,14 @@ mp_seasonal_profile <- function(week, value, min_weeks = 156) {
 #' @param watch,alert z-score thresholds (see step 4).
 #' @param min_pct Smallest relative distance from the norm that can be
 #'   flagged.
+#' @param realtime `FALSE` (the default) fits the seasonal pattern, drift and
+#'   spread on the whole history: right for this week's reading, which only
+#'   has the past behind it, but past weeks are then judged with hindsight.
+#'   `TRUE` judges each calendar year with a pattern, drift and spread
+#'   fitted only on the years before it, and ignores gap-filled weeks (they
+#'   are only known once the next real price arrives). Use it to score
+#'   historical alerts honestly; markets need three years of history before
+#'   their first scored year.
 #' @return `weekly` with `norm_value`, `lower` and `upper` (the watch band),
 #'   `pct_vs_norm`, `z`, `signal` (normal, watch or alert), `direction`,
 #'   `run_weeks`, `confidence`, `baseline_age_weeks`, `sigma` and `status`.
@@ -96,18 +104,49 @@ mp_seasonal_profile <- function(week, value, min_weeks = 156) {
 mp_detect_shocks <- function(weekly, labels = c(up = "spike", down = "crash"),
                              min_weeks = 156, level_window = 52, level_skip = 4,
                              min_level_obs = 13, high_conf_obs = 26,
-                             watch = 1.5, alert = 2.25, min_pct = 0.15) {
+                             watch = 1.5, alert = 2.25, min_pct = 0.15,
+                             realtime = FALSE) {
   if (nrow(weekly) == 0) return(empty_shocks(weekly))
   parts <- lapply(split(weekly, weekly$series_id), function(s) {
     s <- s[order(s$week), ]
-    detect_one(s, labels, min_weeks, level_window, level_skip, min_level_obs,
-               high_conf_obs, watch, alert, min_pct)
+    run <- function(s, fit_until = NULL) {
+      detect_one(s, labels, min_weeks, level_window, level_skip, min_level_obs,
+                 high_conf_obs, watch, alert, min_pct, fit_until)
+    }
+    if (!realtime) return(run(s))
+    # Each calendar year is judged with a seasonal pattern, drift and spread
+    # fitted only on the years before it.
+    yr <- as.integer(format(s$week, "%Y"))
+    out <- lapply(sort(unique(yr)), function(y) {
+      start <- as.Date(sprintf("%d-01-01", y))
+      res <- run(s[s$week < as.Date(sprintf("%d-01-01", y + 1)), ], fit_until = start)
+      res[res$week >= start, ]
+    })
+    out <- dplyr::bind_rows(out)
+    # A gap-filled week is only known once the next real price arrives.
+    gone <- out$filled %in% TRUE
+    out[gone, c("z", "pct_vs_norm")] <- NA_real_
+    out$signal[gone] <- NA_character_
+    out$direction[gone] <- NA_character_
+    out$confidence[gone] <- NA_character_
+    out$run_weeks <- run_lengths(out$direction)
+    out
   })
   dplyr::bind_rows(parts)
 }
 
+run_lengths <- function(direction) {
+  run <- integer(length(direction))
+  for (t in seq_along(direction)) {
+    if (is.na(direction[t])) next
+    run[t] <- if (t > 1 && identical(direction[t - 1], direction[t])) run[t - 1] + 1L else 1L
+  }
+  run
+}
+
 detect_one <- function(s, labels, min_weeks, level_window, level_skip,
-                       min_level_obs, high_conf_obs, watch, alert, min_pct) {
+                       min_level_obs, high_conf_obs, watch, alert, min_pct,
+                       fit_until = NULL) {
   n <- nrow(s)
   out <- s
   out$norm_value <- NA_real_
@@ -123,7 +162,10 @@ detect_one <- function(s, labels, min_weeks, level_window, level_skip,
   out$sigma <- NA_real_
   out$status <- "insufficient_history"
 
-  prof <- mp_seasonal_profile(s$week, s$value, min_weeks)
+  # Rows the whole-history quantities (seasonal pattern, drift, spread) may
+  # be fitted on: all of them, or only those before `fit_until`.
+  fit <- if (is.null(fit_until)) rep(TRUE, n) else s$week < fit_until
+  prof <- mp_seasonal_profile(s$week[fit], s$value[fit], min_weeks)
   if (is.null(prof)) return(out)
 
   y <- log(s$value)
@@ -169,7 +211,7 @@ detect_one <- function(s, labels, min_weeks, level_window, level_skip,
 
   norm <- level + season
   resid <- y - norm
-  usable <- fresh & !is.na(resid)
+  usable <- fresh & !is.na(resid) & fit
   if (sum(usable) < 26) {
     out$status <- "insufficient_history"
     return(out)
@@ -180,7 +222,7 @@ detect_one <- function(s, labels, min_weeks, level_window, level_skip,
   # A stale baseline is less certain: the level keeps wandering while no
   # data arrives. Treat that wander as a random walk whose weekly variance
   # comes from how much fresh baselines move over a year (after drift).
-  yr <- which(fresh & c(rep(FALSE, 52), fresh[seq_len(max(0, n - 52))]))
+  yr <- which(fresh & c(rep(FALSE, 52), fresh[seq_len(max(0, n - 52))]) & fit)
   wander <- if (length(yr) >= 26) {
     stats::mad(base[yr] - base[yr - 52] - drift * (centre[yr] - centre[yr - 52]))^2 / 52
   } else 0
@@ -197,11 +239,7 @@ detect_one <- function(s, labels, min_weeks, level_window, level_skip,
   direction <- ifelse(signal %in% c("watch", "alert"),
                       ifelse(z > 0, labels[["up"]], labels[["down"]]), NA_character_)
 
-  run <- integer(n)
-  for (t in seq_len(n)) {
-    if (is.na(direction[t])) next
-    run[t] <- if (t > 1 && identical(direction[t - 1], direction[t])) run[t - 1] + 1L else 1L
-  }
+  run <- run_lengths(direction)
 
   out$norm_value <- exp(norm)
   out$lower <- exp(norm - watch * sigma)

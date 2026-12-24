@@ -14,7 +14,8 @@ mp_detect_shocks(
   high_conf_obs = 26,
   watch = 1.5,
   alert = 2.25,
-  min_pct = 0.15
+  min_pct = 0.15,
+  realtime = FALSE
 )
 }
 \arguments{
@@ -35,6 +36,15 @@ mp_detect_shocks(
 
 \item{min_pct}{Smallest relative distance from the norm that can be
 flagged.}
+
+\item{realtime}{\code{FALSE} (the default) fits the seasonal pattern, drift and
+spread on the whole history: right for this week's reading, which only
+has the past behind it, but past weeks are then judged with hindsight.
+\code{TRUE} judges each calendar year with a pattern, drift and spread
+fitted only on the years before it, and ignores gap-filled weeks (they
+are only known once the next real price arrives). Use it to score
+historical alerts honestly; markets need three years of history before
+their first scored year.}
 }
 \value{
 \code{weekly} with \code{norm_value}, \code{lower} and \code{upper} (the watch band),

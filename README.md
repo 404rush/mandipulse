@@ -30,6 +30,9 @@ an interactive Shiny dashboard and a REST API, packaged in one Docker image.
 | 3 | Cross-market spillovers (does Lasalgaon lead Azadpur?) and backtested forecasts | Done |
 | 4 | Shiny dashboard, plumber API, Docker image built and tested in CI | Done |
 | 5 | All-India coverage, history from data.gov.in, arrivals as an early warning, out-of-sample validation and benchmark models | Done (1.1.0) |
+| 6 | Honest scoring: real-time alert history, strict leakage test, significance tests, permanent forecast log, Telegram alerts | Done (1.2.0) |
+
+Every change is listed in [NEWS.md](NEWS.md), the changelog.
 
 ## How it works
 
@@ -102,8 +105,12 @@ market on one day become their median modal price.
 ### Shock detection
 
 Each market's prices become a weekly series (Monday to Sunday). Weeks more
-than 6 times above or below their neighbours are treated as typing errors,
-and gaps of up to 3 weeks are interpolated. Then, for every week:
+than 6 times above or below the weeks on either side are treated as typing
+errors, and gaps of up to 3 weeks are interpolated. (The outlier filter
+looks at the weeks after as well as before. A filter that only looked back
+would have deleted 16 real weeks of the panel's history, including the peak
+of the 2023 tomato crisis; the centred filter has flagged none, and the
+leakage test below checks it cannot affect a forecast.) Then, for every week:
 
 1. **Seasonal pattern and drift.** A robust STL decomposition of the
    market's history gives its typical yearly pattern and long-run drift.
@@ -119,9 +126,15 @@ and gaps of up to 3 weeks are interpolated. Then, for every week:
    forward, confidence drops to "low", and the spread widens at a rate
    learned from how much the market's level normally moves in a year.
 
-Apart from the seasonal pattern and drift, only data available at the time
-is used, so the bulletin's **track record** lists alarms the system would
-have raised as events unfolded.
+For this week's reading, everything above uses only the past. For past
+weeks, the seasonal pattern, drift and spread would have been fitted with
+hindsight, so every historical score (the calibration below, the track
+record, the arrivals check) uses `mp_detect_shocks(realtime = TRUE)`
+instead: each calendar year is judged with a pattern, drift and spread
+fitted only on the years before it, and gap-filled weeks are not scored
+(they are only known once the next real price arrives). Versions before
+1.2.0 scored history with hindsight; the real-time figures below catch
+slightly more crises but raise about twice as many false alarms.
 
 ### Calibration
 
@@ -132,42 +145,49 @@ their first week. The tests in `tests/testthat/test-shocks.R` check this.
 
 **On real prices** the textbook thresholds are too strict. Onion, tomato and
 potato prices wander 40 to 60% either side of their seasonal norm even in calm years,
-so z = 3 caught only 15% of real crises. `mp_event_check()` scores each
+so z = 3 caught only 26% of real crises. `mp_event_check()` scores each
 threshold against 9 widely reported crises since 2008
-(`inst/extdata/known_events.csv`, 39 market-level cases) using the CEDA
-history:
+(`inst/extdata/known_events.csv`, 38 market-level cases with three years of
+history before them), using the CEDA history scored in real time:
 
 | Spike threshold | Cases caught | Median weeks after start | False alarms per market per year |
 |---|---|---|---|
-| z ≥ 1.5 (watch) | 82% | 0.9 | 0.90 |
-| z ≥ 2 | 67% | 2.3 | 0.34 |
-| z ≥ 2.25 (alert) | 59% | 2.3 | 0.19 |
-| z ≥ 3 | 15% | 9.0 | 0.01 |
+| z ≥ 1.5 (watch) | 82% | 0.9 | 1.04 |
+| z ≥ 2 | 71% | 2.3 | 0.63 |
+| z ≥ 2.25 (alert) | 63% | 2.6 | 0.37 |
+| z ≥ 3 | 26% | 4.8 | 0.12 |
 
-The thresholds were chosen from this same table, so these are in-sample
-figures: they describe the trade-off, not future accuracy.
+Alerts come a median of 2.6 weeks after a crisis begins: the shock detector
+confirms that a crisis is under way, it does not predict one. Early warning
+comes from the forecasts, the ripple watch and arrivals (below).
 
 **Out of sample.** `mp_event_validation()` asks the honest question: had
 the threshold been chosen without a crisis, would it have caught it?
 Leaving out one crisis at a time, it picks the threshold with the best F1
 (the balance of recall and precision) on the other eight, then scores the
 crisis left out. The answer was z = 2.25 all nine times, so the alert
-level does not depend on any single crisis, and it caught 59% of the
-held-out cases (23 of 39). It missed the late-2020 potato spike entirely.
-At that level at least 45% of alarm episodes start inside a known crisis.
+level does not depend on any single crisis, and it caught 63% of the
+held-out cases (24 of 38). It missed the late-2020 potato spike entirely.
+At that level at least 32% of alarm episodes start inside a known crisis.
 That is a lower bound, because the list of crises leaves out smaller real
-spikes:
+spikes. Nine crises is a small sample, so these figures are rough:
 
 | Threshold | Recall | Precision (lower bound) | F1 |
 |---|---|---|---|
-| z ≥ 1.5 | 82% | 17% | 0.28 |
-| z ≥ 2 | 67% | 36% | 0.47 |
-| z ≥ 2.25 | 59% | 45% | 0.51 |
-| z ≥ 2.5 | 36% | 51% | 0.42 |
-| z ≥ 3 | 15% | 67% | 0.25 | The weekly
-pipeline recomputes the table as `data/analysis/event_check.csv`. With
-these thresholds the 2023 tomato crisis raises an alert at all five tomato
-markets, three of them in its first week.
+| z ≥ 1.5 | 82% | 18% | 0.30 |
+| z ≥ 2 | 71% | 24% | 0.36 |
+| z ≥ 2.25 | 63% | 32% | 0.42 |
+| z ≥ 2.5 | 45% | 29% | 0.36 |
+| z ≥ 3 | 26% | 35% | 0.30 |
+
+The weekly pipeline recomputes these tables in `data/analysis/`. With these
+thresholds the 2023 tomato crisis raised an alert at four of the five tomato
+markets (all but Pune), the first at Azadpur two weeks after it began.
+
+**Do alerts last?** `mp_alert_record()` checks every alert in the real-time
+history 4 weeks later: 92% of 93 spike alerts still had prices at least 15%
+above the alert week's normal, though prices had usually eased (median
+change -20%). Each Telegram alert quotes this record for its crop.
 
 ### Spillovers: who leads whom
 
@@ -193,6 +213,13 @@ For Lasalgaon to Azadpur the Granger test gives q < 10^-17 one way and
 q = 0.35 the other. Lasalgaon and Pimpalgaon, 20 km apart, move together
 (same-week correlation 0.79) with no clear leader.
 
+**These links are not permanent.** Fitted separately on 2008-2016 and
+2017-2025, only 3 of the 9 one-way links from the first period hold in the
+second (Lasalgaon to Bangalore, Kolar to Azadpur, Burdwan to Agra); most of
+the rest become two-way. The ripple model re-learns its leader at every
+refit, so it follows such changes, but a link in this table is a tendency,
+not a rule.
+
 `mp_ripple_watch()` combines this with the week's signals: when a leading
 market is on watch or alert, the bulletin names the markets that usually
 follow and where they stand now.
@@ -210,32 +237,56 @@ the market that has best predicted this one), and *blend*, the average of
 `mp_backtest()` walks forward through history from 2012. Every 26 weeks it
 re-estimates seasonal patterns, regression coefficients and which market
 leads which, using only data up to that week, then forecasts each following
-week from data up to that week. A test corrupts every price after a cut-off
-and checks that no earlier forecast changes. The 80% intervals come from
+week from data up to that week. Two tests check this. One corrupts every
+weekly price after a cut-off and checks that no earlier forecast changes.
+The stricter one (`tests/testthat/test-leakage.R`) deletes the future from
+the *daily* data, rebuilds the weekly series, and checks that the forecast
+made in the last week before the cut-off is identical. It found two ways
+future prices could reach a forecast through gap filling (a leader's
+filled week, and filled weeks at the end of a training window) and fails
+32 times without the fixes added in 1.2.0. On the real data neither had
+fired: 9,024 last-week forecasts at 24 cut-offs were unchanged. The 80% intervals come from
 each model's errors on the two years before each refit, forecast out of
 sample, because in-sample residuals made them too narrow (70-74% coverage on
 simulated data; 76-78% after the change).
 
 **Results.** One week ahead, "no change" is hard to beat: ripple and mean
-reversion are 3-16% *worse*. The blend was chosen by comparing models on
+reversion are 3-5% *worse*. The blend was chosen by comparing models on
 2012-2018 and then checked on 2019-2025, which it had not seen:
 
 | Weeks ahead | Blend error | "No change" error | Error reduction | In 80% range |
 |---|---|---|---|---|
-| 1 | 10.1% | 10.3% | 2% | 79% |
-| 2 | 15.3% | 16.5% | 6% | 79% |
-| 3 | 19.3% | 21.8% | 9% | 79% |
-| 4 | 23.3% | 27.3% | 12% | 79% |
+| 1 | 10.0% | 10.2% | 2% | 79% |
+| 2 | 15.2% | 16.4% | 6% | 79% |
+| 3 | 19.1% | 21.8% | 10% | 79% |
+| 4 | 23.1% | 27.4% | 12% | 79% |
 
-Errors are mean absolute percentage errors over about 2,700 forecasts per
+Errors are mean absolute percentage errors over about 2,500 forecasts per
 horizon; error reduction is in mean absolute log error. The standard
-benchmarks do worse: 4 weeks ahead, ETS has 25.2% error and ARIMA 25.1%,
-against the blend's 23.3%, and one week ahead both lose to "no change"
-(11.0% and 10.9%). The blend also has a lower interval score (a proper score
+benchmarks do worse: 4 weeks ahead, ETS has 25.1% error and ARIMA 25.0%,
+against the blend's 23.1%, and one week ahead both lose to "no change"
+(10.9% each). The blend also has a lower interval score (a proper score
 for the 80% ranges that rewards narrow ranges that hold the outcome) than
 "no change" and both benchmarks at every horizon. Picking a model per
 market on 2012-2018 did no better on 2019-2025 (it chose the blend for 10 of
 13 markets), so one model is used everywhere. Gains are largest for tomato.
+
+**Is the gain real?** `mp_accuracy_breakdown()` splits the results by crop
+and season and tests each with a Diebold-Mariano test (errors in the same
+week averaged first, because markets move together):
+
+| Group | 1 week ahead | 4 weeks ahead |
+|---|---|---|
+| All | +2% (p 0.03) | +12% (p < 0.001) |
+| Onion | +1% (p 0.27) | +8% (p 0.005) |
+| Potato | +2% (p 0.30) | +12% (p < 0.001) |
+| Tomato | +3% (p 0.20) | +15% (p < 0.001) |
+| December to May | +3% (p 0.005) | +13% (p < 0.001) |
+| June to November | +2% (p 0.58) | +11% (p 0.001) |
+
+From 2 weeks ahead the gain holds for every crop and both halves of the
+year. One week ahead it is small, and not significant for any single crop:
+the blend's value is at 2 to 4 weeks.
 
 The model needs 13 reported weeks in the past year. Until the live feed has
 that many after the gap since CEDA's last update, forecasts fall back to the
@@ -250,13 +301,14 @@ in any week?
 
 | Crop | Shortfalls | Spike within 8 weeks | Any week | Lift | Median lead |
 |---|---|---|---|---|---|
-| Onion | 171 | 15% | 10% | 1.5x | 3 weeks |
-| Tomato | 145 | 23% | 18% | 1.3x | 5 weeks |
-| Potato | 101 | 19% | 7% | 2.8x | 3 weeks |
-| All | 417 | 18% | 12% | 1.5x | 3 weeks |
+| Onion | 130 | 19% | 11% | 1.8x | 4 weeks |
+| Tomato | 83 | 31% | 21% | 1.5x | 2 weeks |
+| Potato | 67 | 24% | 10% | 2.5x | 3 weeks |
+| All | 280 | 24% | 14% | 1.7x | 4 weeks |
 
-A shortfall is a useful extra warning, strongest for potato, but most
-shortfalls are not followed by a spike. data.gov.in does not publish
+Both series are scored in real time (see *Shock detection*). A shortfall is
+a useful extra warning, strongest for potato, but most shortfalls are not
+followed by a spike. data.gov.in does not publish
 arrivals, so live use needs CEDA's archive to be current.
 
 ### All India
@@ -271,6 +323,28 @@ before the new one started, and there is exactly one such candidate.
 Each series gets the same shock detection as the panel, with two years of
 history as the minimum (the panel uses three). The bulletin, dashboard and
 API summarise the results by state.
+
+### Live record
+
+A backtest can always be rerun with hindsight; a record written at the
+time cannot. Each weekly run appends that week's forecasts and alerts to
+`data/log/forecasts.csv` and `data/log/alerts.csv` (`mp_log_week()`). Rows
+are only ever added: a forecast already logged is never written again or
+changed, and git history shows every addition. `mp_score_log()` scores each
+logged forecast once its target week has a real price, against "no change",
+and the bulletin's *Live record* section shows the result. The log started
+in December 2026, so it will take months to say much.
+
+### Alerts on Telegram
+
+After each weekly run, `scripts/notify_telegram.R` sends a message for every
+market that went on alert that week (on alert now, not the week before, by
+the log). Each one says which market, how far from normal and how
+confident, why where the data shows it (arrivals below normal, a leading
+market already moving), how often past alerts for that crop held, and how
+many markets across India are on alert. Nothing is sent in a quiet week.
+Names from the data are escaped, and a failed send never shows the bot
+token or stops the bulletin. See *Setup* to turn it on.
 
 ## Dashboard and API
 
@@ -363,6 +437,13 @@ containers and sets `PORT`.
    open the package under your GitHub profile's **Packages** tab and set its
    visibility to public.
 7. **Hosted dashboard (optional).** See *Running them* above.
+8. **Telegram alerts (optional).** In Telegram, message **@BotFather**,
+   send `/newbot` and follow the steps; it gives you a bot token. Start a
+   chat with your new bot (or add it to a group or channel), send it any
+   message, then open `https://api.telegram.org/bot<token>/getUpdates` in a
+   browser and copy the `chat` `id` from the reply. Add both as repository
+   secrets, `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`. Until they are set,
+   the weekly run only prints what it would send.
 
 Locally, copy `.Renviron.example` to `.Renviron`, fill in the keys and
 restart R:
@@ -372,7 +453,8 @@ R -e 'devtools::install()'
 R -e 'targets::tar_make()'                                      # daily fetch
 Rscript scripts/ceda_backfill.R                                 # CEDA history
 OGD_BUDGET_MINUTES=300 Rscript scripts/ogd_backfill.R           # all-market history
-R -e 'Sys.setenv(TAR_PROJECT = "weekly"); targets::tar_make()'  # analysis
+R -e 'Sys.setenv(TAR_PROJECT = "weekly"); targets::tar_make()'  # analysis (also appends to data/log/)
+Rscript scripts/notify_telegram.R                               # new alerts to Telegram
 cd reports && quarto render bulletin.qmd                        # bulletin
 ```
 
@@ -395,8 +477,10 @@ Every test runs offline. Both APIs are replaced by fake servers built with
 and its "no data" replies. Shock detection, spillovers and forecasts are
 tested on synthetic series where the right answer is known: a planted
 two-week lead, a mean-reverting market, a city that copies its hub three
-weeks later, and a check that forecasts never use data from after their
-origin. The API handlers are tested on trimmed copies of real output
+weeks later, and two checks that forecasts never use data from after their
+origin, one of them rebuilding everything from daily data with the future
+deleted. The permanent log is tested to only ever grow, and the Telegram
+sender to never show its token in an error. The API handlers are tested on trimmed copies of real output
 tables, and one test starts the API as a real web server and calls it over
 HTTP. The dashboard's server logic is tested with `shiny::testServer()`.
 
@@ -413,13 +497,14 @@ R/                  package functions
   forecast.R          forecast models and walk-forward backtest
   india.R             every market in India
   validation.R        out-of-sample threshold check, arrivals as a warning
+  log.R notify.R      permanent forecast log, alert record, Telegram alerts
   analysis.R plot.R   episodes, outputs, charts
   dashboard_data.R    loading results for the dashboard and API
   app.R web_api.R     Shiny dashboard, plumber API
 tests/testthat/     unit tests, fixtures and fake servers
 _targets.R          daily pipeline
 pipelines/weekly.R  weekly analysis pipeline
-scripts/            CEDA and data.gov.in history downloads
+scripts/            history downloads, Telegram alerts
 reports/            Quarto bulletin
 inst/app/www/       dashboard assets
 Dockerfile docker/  container image and its entrypoint
@@ -428,8 +513,11 @@ data/history/       CEDA history for the panel
 data/ogd/           data.gov.in history for every market, by crop and month
 data/manual/        Agmarknet CSV exports (optional)
 data/analysis/      weekly output tables
+data/log/           permanent log of forecasts and alerts (append only)
 .github/workflows/  checks, daily fetch, history backfill, CEDA refresh,
-                    weekly bulletin, Docker build and publish, dashboard deploy
+                    weekly bulletin and alerts, Docker build and publish,
+                    dashboard deploy
+NEWS.md             changelog
 ```
 
 ## Data and credits

@@ -29,12 +29,15 @@ list(
   tar_target(daily_prices, mp_series_daily(panel, history_prices, live_prices)),
   tar_target(weekly_prices, mp_weekly_series(daily_prices, "modal_price")),
   tar_target(price_shocks, mp_detect_shocks(weekly_prices)),
+  # The same, as it would have looked at the time: each year judged only
+  # with what was known before it. Every historical score uses this.
+  tar_target(price_shocks_rt, mp_detect_shocks(weekly_prices, realtime = TRUE)),
   tar_target(latest_prices, mp_latest_status(price_shocks, panel)),
   tar_target(breadth, mp_breadth(latest_prices)),
-  tar_target(price_episodes, mp_shock_episodes(price_shocks)),
-  tar_target(event_check, mp_event_check(price_shocks, panel)),
+  tar_target(price_episodes, mp_shock_episodes(price_shocks_rt)),
+  tar_target(event_check, mp_event_check(price_shocks_rt, panel)),
   # Thresholds checked out of sample: leave one crisis out at a time
-  tar_target(event_validation, mp_event_validation(price_shocks, panel)),
+  tar_target(event_validation, mp_event_validation(price_shocks_rt, panel)),
 
   # Arrivals (CEDA only, so they lag behind prices)
   tar_target(daily_arrivals, mp_arrivals_daily(panel, history_arrivals)),
@@ -48,7 +51,10 @@ list(
   ),
   tar_target(latest_arrivals, mp_latest_status(arrival_shocks, panel)),
   # Do arrival shortfalls come before price spikes?
-  tar_target(arrival_check, mp_arrival_check(price_shocks, arrival_shocks, panel)),
+  tar_target(arrival_shocks_rt,
+             mp_detect_shocks(weekly_arrivals, labels = c(up = "glut", down = "shortfall"),
+                              realtime = TRUE)),
+  tar_target(arrival_check, mp_arrival_check(price_shocks_rt, arrival_shocks_rt, panel)),
 
   # All India: every market with enough history, not just the panel.
   # Two years is the minimum for a seasonal norm here (the panel uses three).
@@ -75,7 +81,24 @@ list(
     mp_backtest_summary(backtest[backtest$origin >= as.Date("2019-01-01") &
                                    backtest$model %in% c("naive", "blend"), ])
   ),
+  # Is the blend's gain real for each crop and season, or luck?
+  tar_target(
+    forecast_breakdown,
+    mp_accuracy_breakdown(backtest[backtest$origin >= as.Date("2019-01-01"), ], panel)
+  ),
   tar_target(forecasts, mp_forecast_latest(weekly_prices, panel)),
+
+  # How often past alerts held, from the real-time history
+  tar_target(alert_record, mp_alert_record(price_shocks_rt, panel)),
+
+  # The permanent log: this week's forecasts and alerts are appended (never
+  # rewritten), then every logged forecast whose week has come is scored.
+  tar_target(live_log, mp_log_week(forecasts, latest_prices, dir = "data/log"),
+             cue = tar_cue("always")),
+  tar_target(live_accuracy, {
+    live_log
+    mp_score_log(mp_read_log("data/log"), weekly_prices)
+  }, cue = tar_cue("always")),
 
   tar_target(coverage, mp_panel_coverage(panel, live_prices, history_prices)),
 
@@ -101,6 +124,9 @@ list(
       ripple_watch = ripple_watch,
       forecast_accuracy = forecast_accuracy,
       forecast_accuracy_by_market = forecast_accuracy_by_market,
+      forecast_breakdown = forecast_breakdown,
+      alert_record = alert_record,
+      live_accuracy = live_accuracy,
       forecasts = forecasts,
       coverage = coverage
     ), dir = "data/analysis"),
