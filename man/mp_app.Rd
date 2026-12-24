@@ -24,7 +24,7 @@ mp_app_server(source = mp_data_source(), ttl = 3600)
 A Shiny app object. \code{mp_run_app()} runs it.
 }
 \description{
-A Shiny app with four pages:
+A Shiny app with five pages:
 }
 \details{
 \itemize{
@@ -33,9 +33,12 @@ markets likely to follow a shock, and a diagram of which markets lead
 which.
 \item \strong{Market explorer}: one market's recent prices against its normal
 range, with forecasts for the coming weeks.
+\item \strong{All India}: every reporting market by state, with the ones on watch
+or alert in the last two weeks.
 \item \strong{Forecasts}: every market's forecasts and how accurate the model has
 been on data it was not tuned on.
-\item \strong{About}: method, data sources and credits.
+\item \strong{About}: method, data sources, credits and links to the bulletin
+and the Telegram channel.
 }
 
 It reads the weekly analysis tables from \code{\link[=mp_data_source]{mp_data_source()}}, which by

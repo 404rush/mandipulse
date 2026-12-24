@@ -67,7 +67,10 @@ mp_plot_shocks <- function(shocks, panel, commodity, weeks = 104, caption = NULL
     ggplot2::geom_point(
       data = flagged,
       ggplot2::aes(y = per_kg(.data$value), fill = .data$signal, size = .data$signal),
-      shape = 21, colour = "white", stroke = 0.6
+      shape = 21, colour = "white", stroke = 0.6,
+      # Keep a key for both levels even when only one is on the chart
+      # (ggplot2 3.5 and later drop keys for absent levels otherwise).
+      show.legend = TRUE
     ) +
     ggplot2::scale_fill_manual(values = c("#f18a59", "#dc3c3d"), drop = FALSE, name = NULL) +
     ggplot2::scale_size_manual(values = c(2.2, 3.2), drop = FALSE, name = NULL) +
@@ -127,9 +130,13 @@ mp_plot_shocks <- function(shocks, panel, commodity, weeks = 104, caption = NULL
 #' @param commodity Commodity to draw.
 #' @param max_age Readings older than this many weeks show as "no current
 #'   reading".
+#' @param legend Where to put the legend: `"right"`, or `"bottom"` for
+#'   narrow screens.
 #' @return A ggplot object, or `NULL` if the commodity has no markets.
 #' @export
-mp_plot_network <- function(panel, spillovers, latest, commodity, max_age = 2) {
+mp_plot_network <- function(panel, spillovers, latest, commodity, max_age = 2,
+                            legend = c("right", "bottom")) {
+  legend <- match.arg(legend)
   rlang::check_installed("ggplot2")
   nodes <- panel[panel$commodity == commodity, ]
   if (nrow(nodes) == 0) return(NULL)
@@ -171,7 +178,8 @@ mp_plot_network <- function(panel, spillovers, latest, commodity, max_age = 2) {
                       size = 3.4, colour = "#666666", fontface = "bold") +
     ggplot2::geom_point(
       data = nodes, ggplot2::aes(x = .data$x, y = .data$y, fill = .data$state),
-      shape = 21, size = 5, colour = "#4d4d4d", stroke = 0.4
+      shape = 21, size = 5, colour = "#4d4d4d", stroke = 0.4,
+      show.legend = TRUE
     ) +
     ggplot2::geom_text(
       data = nodes, ggplot2::aes(x = side, y = .data$y, label = .data$live_market),
@@ -190,7 +198,9 @@ mp_plot_network <- function(panel, spillovers, latest, commodity, max_age = 2) {
     ggplot2::labs(caption = "Arrows point from a market to the markets whose prices follow it.") +
     ggplot2::theme_void(base_size = 11) +
     ggplot2::theme(
-      legend.position = "right",
+      legend.position = legend,
+      legend.box = if (legend == "bottom") "vertical" else NULL,
+      legend.justification = if (legend == "bottom") "left" else "center",
       legend.title = ggplot2::element_text(size = 9, colour = "#191919"),
       legend.text = ggplot2::element_text(size = 9, colour = "#191919"),
       plot.caption = ggplot2::element_text(size = 8, colour = "#666666", hjust = 0)

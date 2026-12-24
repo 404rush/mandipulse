@@ -19,7 +19,8 @@ against its own seasonal norm too. Results are published as a weekly bulletin,
 an interactive Shiny dashboard and a REST API, packaged in one Docker image.
 
 **Read the latest bulletin: <https://404rush.github.io/mandipulse/>**  
-**Open the live dashboard: <https://404rush.shinyapps.io/mandipulse/>**
+**Open the live dashboard: <https://404rush.shinyapps.io/mandipulse/>**  
+**Get alerts on Telegram: <https://t.me/mandipulseupdates>**
 
 ## Status
 
@@ -31,6 +32,7 @@ an interactive Shiny dashboard and a REST API, packaged in one Docker image.
 | 4 | Shiny dashboard, plumber API, Docker image built and tested in CI | Done |
 | 5 | All-India coverage, history from data.gov.in, arrivals as an early warning, out-of-sample validation and benchmark models | Done (1.1.0) |
 | 6 | Honest scoring: real-time alert history, strict leakage test, significance tests, permanent forecast log, Telegram alerts | Done (1.2.0; alerts hardened in 1.2.1) |
+| 7 | Launch polish: impossible prices filtered, stale readings and arrivals hidden, tidier names and text, phone layout, Docker version tags | Done (1.3.0) |
 
 Every change is listed in [NEWS.md](NEWS.md), the changelog.
 
@@ -102,6 +104,16 @@ backfilled and manual data, never CEDA and the others for the same day. A
 record that appears in both the daily feed and the backfill counts once. Several varieties or lots at one
 market on one day become their median modal price.
 
+A few mandis report impossible prices: Patti APMC and Rania APMC report
+Rs 0.01 per quintal for all three crops, and one record says millions of
+rupees per kg. A record more than 10 times above or below the national
+median for that crop on that day is dropped (about 0.3% of records). Real
+extremes stay well inside this: during the 2023 tomato crisis, 99.9% of
+tomato records were within 2.6 times the national median for their day.
+The dropped records are kept as the `"implausible"` attribute of
+`mp_combine_prices()` but not yet saved; keeping them with their rule is
+planned for 1.4.
+
 ### Shock detection
 
 Each market's prices become a weekly series (Monday to Sunday). Weeks more
@@ -114,7 +126,12 @@ leakage test below checks it cannot affect a forecast.) Then, for every week:
 
 1. **Seasonal pattern and drift.** A robust STL decomposition of the
    market's history gives its typical yearly pattern and long-run drift.
-   Robust fitting stops past crises from becoming part of "normal".
+   Robust fitting stops past crises from becoming part of "normal". The
+   drift is capped at a factor of 1.2 a year (up 20% or down 17%): with
+   only two or three years of history it is mostly noise, and projecting
+   a steep one forward gave some all-India markets a "normal" below any
+   price they had ever had. The 13 panel markets, with about 20 years each,
+   drift between 3% and 15% a year, so the cap does not affect them.
 2. **Baseline.** The median seasonally adjusted price over the previous
    year, skipping the latest 4 weeks so a shock that is building does not
    raise its own baseline, moved forward by the drift.
@@ -152,12 +169,12 @@ history before them), using the CEDA history scored in real time:
 
 | Spike threshold | Cases caught | Median weeks after start | False alarms per market per year |
 |---|---|---|---|
-| z ≥ 1.5 (watch) | 82% | 0.9 | 1.04 |
-| z ≥ 2 | 71% | 2.3 | 0.63 |
-| z ≥ 2.25 (alert) | 63% | 2.6 | 0.37 |
-| z ≥ 3 | 26% | 4.8 | 0.12 |
+| z ≥ 1.5 (watch) | 82% | 0.9 | 1.02 |
+| z ≥ 2 | 71% | 2.3 | 0.62 |
+| z ≥ 2.25 (alert) | 63% | 2.4 | 0.36 |
+| z ≥ 3 | 26% | 4.8 | 0.11 |
 
-Alerts come a median of 2.6 weeks after a crisis begins: the shock detector
+Alerts come a median of 2.4 weeks after a crisis begins: the shock detector
 confirms that a crisis is under way, it does not predict one. Early warning
 comes from the forecasts, the ripple watch and arrivals (below).
 
@@ -168,16 +185,16 @@ Leaving out one crisis at a time, it picks the threshold with the best F1
 crisis left out. The answer was z = 2.25 all nine times, so the alert
 level does not depend on any single crisis, and it caught 63% of the
 held-out cases (24 of 38). It missed the late-2020 potato spike entirely.
-At that level at least 32% of alarm episodes start inside a known crisis.
+At that level at least 31% of alarm episodes start inside a known crisis.
 That is a lower bound, because the list of crises leaves out smaller real
 spikes. Nine crises is a small sample, so these figures are rough:
 
 | Threshold | Recall | Precision (lower bound) | F1 |
 |---|---|---|---|
-| z ≥ 1.5 | 82% | 18% | 0.30 |
-| z ≥ 2 | 71% | 24% | 0.36 |
-| z ≥ 2.25 | 63% | 32% | 0.42 |
-| z ≥ 2.5 | 45% | 29% | 0.36 |
+| z ≥ 1.5 | 82% | 17% | 0.29 |
+| z ≥ 2 | 71% | 23% | 0.35 |
+| z ≥ 2.25 | 63% | 31% | 0.41 |
+| z ≥ 2.5 | 45% | 29% | 0.35 |
 | z ≥ 3 | 26% | 35% | 0.30 |
 
 The weekly pipeline recomputes these tables in `data/analysis/`. With these
@@ -185,7 +202,7 @@ thresholds the 2023 tomato crisis raised an alert at four of the five tomato
 markets (all but Pune), the first at Azadpur two weeks after it began.
 
 **Do alerts last?** `mp_alert_record()` checks every alert in the real-time
-history 4 weeks later: 92% of 93 spike alerts still had prices at least 15%
+history 4 weeks later: 93% of 96 spike alerts still had prices at least 15%
 above the alert week's normal, though prices had usually eased (median
 change -20%). Each Telegram alert quotes this record for its crop.
 
@@ -199,18 +216,30 @@ lag, Granger tests in both directions with Benjamini-Hochberg adjustment,
 and the share of a move that passes through within a month. Interpolated
 weeks are left out.
 
-On 2008-2025 data, every one-way link runs from a producing hub to a city:
+A link means that one market's price changes come first and help predict
+the other's. It is a statistical finding, not evidence that produce
+travels between the two markets: a shared cause, such as rain in both
+growing areas, can produce the same pattern.
+
+On 2008-2026 data, most one-way links run from a producing hub to a city.
+Two do not: Bangalore leads Azadpur for onion (two cities), and Burdwan
+leads Agra for potato (two producing hubs).
 
 | Crop | Leader | Followers (pass-through within a month) |
 |---|---|---|
-| Onion | Lasalgaon | Bangalore (72%), Azadpur, Delhi (71%) |
-| Onion | Pimpalgaon Baswant | Bangalore (73%), Azadpur (65%) |
-| Tomato | Kolar | Bangalore (105%), Pune (80%), Azadpur (54%) |
-| Tomato | Madanapalli | Bangalore (86%), Azadpur (36%) |
-| Potato | Burdwan | Agra (45%), Azadpur (35%) |
+| Onion | Lasalgaon | Bangalore (71%), Azadpur (70%) |
+| Onion | Pimpalgaon Baswant | Bangalore (71%), Azadpur (65%) |
+| Onion | Bangalore | Azadpur (66%) |
+| Tomato | Kolar | Bangalore (108%), Azadpur (56%) |
+| Tomato | Madanapalli | Bangalore (85%), Azadpur (37%) |
+| Tomato | Pune | Bangalore (70%) |
+| Potato | Burdwan | Agra (44%), Azadpur (33%) |
+| Potato | Farukhabad | Azadpur (45%) |
 
-For Lasalgaon to Azadpur the Granger test gives q < 10^-17 one way and
-q = 0.35 the other. Lasalgaon and Pimpalgaon, 20 km apart, move together
+Pass-through is a point estimate with no confidence interval yet; a value
+above 100% (Kolar to Bangalore) means the follower moves more than the
+leader on average, not that more produce arrives. For Lasalgaon to Azadpur
+the Granger test gives q < 10^-18 one way and q = 0.68 the other. Lasalgaon and Pimpalgaon, 20 km apart, move together
 (same-week correlation 0.79) with no clear leader.
 
 **These links are not permanent.** Fitted separately on 2008-2016 and
@@ -256,16 +285,16 @@ reversion are 3-5% *worse*. The blend was chosen by comparing models on
 
 | Weeks ahead | Blend error | "No change" error | Error reduction | In 80% range |
 |---|---|---|---|---|
-| 1 | 10.0% | 10.2% | 2% | 79% |
-| 2 | 15.2% | 16.4% | 6% | 79% |
-| 3 | 19.1% | 21.8% | 10% | 79% |
-| 4 | 23.1% | 27.4% | 12% | 79% |
+| 1 | 9.8% | 10.0% | 2% | 79% |
+| 2 | 14.9% | 16.0% | 6% | 80% |
+| 3 | 18.6% | 21.1% | 10% | 80% |
+| 4 | 22.4% | 26.4% | 12% | 80% |
 
-Errors are mean absolute percentage errors over about 2,500 forecasts per
+Errors are mean absolute percentage errors over about 2,900 forecasts per
 horizon; error reduction is in mean absolute log error. The standard
-benchmarks do worse: 4 weeks ahead, ETS has 25.1% error and ARIMA 25.0%,
-against the blend's 23.1%, and one week ahead both lose to "no change"
-(10.9% each). The blend also has a lower interval score (a proper score
+benchmarks do worse: 4 weeks ahead, ETS and ARIMA both have 24.8% error,
+against the blend's 22.4%, and one week ahead both lose to "no change"
+(10.9% and 10.8%). The blend also has a lower interval score (a proper score
 for the 80% ranges that rewards narrow ranges that hold the outcome) than
 "no change" and both benchmarks at every horizon. Picking a model per
 market on 2012-2018 did no better on 2019-2025 (it chose the blend for 10 of
@@ -277,16 +306,23 @@ week averaged first, because markets move together):
 
 | Group | 1 week ahead | 4 weeks ahead |
 |---|---|---|
-| All | +2% (p 0.03) | +12% (p < 0.001) |
-| Onion | +1% (p 0.27) | +8% (p 0.005) |
-| Potato | +2% (p 0.30) | +12% (p < 0.001) |
-| Tomato | +3% (p 0.20) | +15% (p < 0.001) |
-| December to May | +3% (p 0.005) | +13% (p < 0.001) |
-| June to November | +2% (p 0.58) | +11% (p 0.001) |
+| All | +2% (p 0.11) | +12% (p < 0.001) |
+| Onion | +1% (p 0.62) | +9% (p 0.001) |
+| Potato | +1% (p 0.76) | +12% (p < 0.001) |
+| Tomato | +2% (p 0.45) | +14% (p < 0.001) |
+| December to May | +3% (p 0.01) | +15% (p < 0.001) |
+| June to November | +1% (p 0.98) | +10% (p 0.002) |
 
-From 2 weeks ahead the gain holds for every crop and both halves of the
-year. One week ahead it is small, and not significant for any single crop:
-the blend's value is at 2 to 4 weeks.
+Four weeks ahead the gain holds for every crop and both halves of the year.
+One week ahead it is small and not significant overall or for any single
+crop, so the 1-week forecast is, in effect, "no change": the blend's value
+is at 2 to 4 weeks.
+
+**The 80% ranges are too narrow in a crisis.** In ordinary weeks the
+blend's 80% ranges held the outcome about 80% of the time on 2019-2026
+data. In weeks inside the known crises they held it only 56% to 61% of the
+time, depending on the horizon (about 220 forecasts per horizon). Read the
+ranges as typical uncertainty, not as crisis-proof.
 
 The model needs 13 reported weeks in the past year. Until the live feed has
 that many after the gap since CEDA's last update, forecasts fall back to the
@@ -301,10 +337,10 @@ in any week?
 
 | Crop | Shortfalls | Spike within 8 weeks | Any week | Lift | Median lead |
 |---|---|---|---|---|---|
-| Onion | 130 | 19% | 11% | 1.8x | 4 weeks |
-| Tomato | 83 | 31% | 21% | 1.5x | 2 weeks |
-| Potato | 67 | 24% | 10% | 2.5x | 3 weeks |
-| All | 280 | 24% | 14% | 1.7x | 4 weeks |
+| Onion | 131 | 18% | 11% | 1.7x | 4 weeks |
+| Tomato | 80 | 30% | 21% | 1.4x | 2 weeks |
+| Potato | 67 | 24% | 10% | 2.4x | 3 weeks |
+| All | 278 | 23% | 14% | 1.6x | 4 weeks |
 
 Both series are scored in real time (see *Shock detection*). A shortfall is
 a useful extra warning, strongest for potato, but most shortfalls are not
@@ -372,7 +408,7 @@ fails, the step is marked failed in the Actions log.
 ![The market explorer: Lasalgaon onion against its normal range, with forecasts](man/figures/dashboard-explorer.png)
 
 The **dashboard** (`mp_app()`, built with Shiny and bslib) is live at
-<https://404rush.shinyapps.io/mandipulse/> and has four pages:
+<https://404rush.shinyapps.io/mandipulse/> and has five pages:
 this week's signals by crop, with ripple watch and a diagram of which
 markets lead which; a market explorer with forecasts; all of India by state
 and market; all forecasts with their measured accuracy; and method and
@@ -414,6 +450,7 @@ With Docker (the image is built, smoke-tested and published by the
 
 ```sh
 docker run -p 3838:3838 ghcr.io/404rush/mandipulse        # dashboard: http://localhost:3838
+# pin a release instead of the latest build: ghcr.io/404rush/mandipulse:1.3.0
 docker run -p 8000:8000 ghcr.io/404rush/mandipulse api    # API: http://localhost:8000/__docs__/
 docker compose up                                         # both
 ```
@@ -454,7 +491,8 @@ containers and sets `PORT`.
    that it runs every day by itself and fetches the last 14 days again,
    because mandis report late.
 6. **Docker image (automatic).** The `docker` workflow publishes
-   `ghcr.io/404rush/mandipulse` on each push to main. To let others pull it,
+   `ghcr.io/404rush/mandipulse` on each push to main, tagged `latest`, the
+   package version (for example `1.3.0`) and the commit. To let others pull it,
    open the package under your GitHub profile's **Packages** tab and set its
    visibility to public.
 7. **Hosted dashboard (optional).** See *Running them* above.

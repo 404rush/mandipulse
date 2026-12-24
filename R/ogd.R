@@ -136,17 +136,58 @@ mp_read_ogd <- function(dir = "data/ogd") {
 #' the same market, commodity, variety, grade and day are kept once, so a
 #' day is not counted twice.
 #'
+#' A few mandis report impossible prices, such as Rs 0.01 or millions of
+#' rupees per quintal. A record whose modal price is more than `implausible`
+#' times above or below the median for that crop across India on that day
+#' is dropped (on days with fewer than 5 records, the median for that crop
+#' in that month is used). Real crises stay well inside this: in July and
+#' August 2023, at the peak of the tomato crisis, 99.9% of tomato records
+#' were within 2.6 times the national median for their day. About 0.3% of
+#' all records are dropped.
+#'
 #' @param ... Data frames from [mp_read_store()], [mp_read_agmarknet_dir()]
 #'   and [mp_read_ogd()].
-#' @return One tibble.
+#' @param implausible How far from the national median, as a factor, a
+#'   price may be. `NULL` keeps every record.
+#' @return One tibble. Attribute `"implausible"` holds the dropped records.
 #' @export
-mp_combine_prices <- function(...) {
+mp_combine_prices <- function(..., implausible = 10) {
   all <- dplyr::bind_rows(...)
   if (nrow(all) == 0) return(all)
   all$arrival_date <- as.Date(all$arrival_date)
   key <- paste(norm_key(all$state), market_key(all$market), norm_key(all$commodity),
                norm_key(all$variety), norm_key(all$grade), all$arrival_date)
-  all[!duplicated(key), ]
+  all <- all[!duplicated(key), ]
+  if (is.null(implausible)) return(all)
+  bad <- implausible_price(all, implausible)
+  out <- all[!bad, ]
+  attr(out, "implausible") <- all[bad, ]
+  out
+}
+
+# TRUE for records whose modal price is more than `factor` times away from
+# the national median for that crop on that day (or month, on thin days).
+implausible_price <- function(p, factor = 10, min_n = 5) {
+  if (!"modal_price" %in% names(p) || nrow(p) == 0) return(logical(nrow(p)))
+  x <- suppressWarnings(as.numeric(p$modal_price))
+  ok <- !is.na(x) & x > 0 & !is.na(p$arrival_date)
+  crop <- norm_key(p$commodity)
+  ref <- tibble::tibble(i = which(ok), crop = crop[ok], day = p$arrival_date[ok],
+                        month = format(p$arrival_date[ok], "%Y-%m"), x = x[ok])
+  by_day <- ref |>
+    dplyr::group_by(.data$crop, .data$day) |>
+    dplyr::summarise(day_med = stats::median(.data$x), day_n = dplyr::n(), .groups = "drop")
+  by_month <- ref |>
+    dplyr::group_by(.data$crop, .data$month) |>
+    dplyr::summarise(month_med = stats::median(.data$x), .groups = "drop")
+  ref <- ref |>
+    dplyr::left_join(by_day, by = c("crop", "day")) |>
+    dplyr::left_join(by_month, by = c("crop", "month"))
+  med <- ifelse(ref$day_n >= min_n, ref$day_med, ref$month_med)
+  ratio <- ref$x / med
+  bad <- logical(nrow(p))
+  bad[ref$i] <- ratio > factor | ratio < 1 / factor
+  bad
 }
 
 read_fetch_log <- function(dir) {

@@ -1,15 +1,18 @@
 #' Mandi Pulse dashboard
 #'
-#' A Shiny app with four pages:
+#' A Shiny app with five pages:
 #'
 #' * **This week**: per-crop summary, markets outside their normal range,
 #'   markets likely to follow a shock, and a diagram of which markets lead
 #'   which.
 #' * **Market explorer**: one market's recent prices against its normal
 #'   range, with forecasts for the coming weeks.
+#' * **All India**: every reporting market by state, with the ones on watch
+#'   or alert in the last two weeks.
 #' * **Forecasts**: every market's forecasts and how accurate the model has
 #'   been on data it was not tuned on.
-#' * **About**: method, data sources and credits.
+#' * **About**: method, data sources, credits and links to the bulletin
+#'   and the Telegram channel.
 #'
 #' It reads the weekly analysis tables from [mp_data_source()], which by
 #' default is the project's GitHub repository, so a deployed copy stays up
@@ -56,7 +59,7 @@ mp_app_ui <- function() {
       card(
         "Who leads whom",
         shiny::radioButtons("net_commodity", NULL, c("Onion", "Tomato", "Potato"), inline = TRUE),
-        shiny::plotOutput("network", height = "380px")
+        shiny::plotOutput("network", height = "auto")
       )
     ),
     bslib::nav_panel(
@@ -110,8 +113,13 @@ mp_app_ui <- function() {
         shiny::p("Spillovers come from Granger tests on weekly price changes since 2008.",
                  "Forecasts average 'no change' with a model that expects prices to drift back",
                  "toward normal and follows the market that usually leads this one."),
-        shiny::p(shiny::a("Code and full method on GitHub", href = "https://github.com/404rush/mandipulse",
-                          target = "_blank"))
+        shiny::p(shiny::a("Weekly bulletin", href = "https://404rush.github.io/mandipulse/",
+                          target = "_blank"), " | ",
+                 shiny::a("Alerts on Telegram", href = "https://t.me/mandipulseupdates",
+                          target = "_blank"), " | ",
+                 shiny::a("Code and full method on GitHub", href = "https://github.com/404rush/mandipulse",
+                          target = "_blank")),
+        shiny::p(class = "mp-muted", "Built by Arush Giri. Not financial or trading advice.")
       ),
       card(
         "Data and credits",
@@ -128,6 +136,7 @@ mp_app_ui <- function() {
       )
     ),
     bslib::nav_spacer(),
+    bslib::nav_item(shiny::a("Telegram alerts", href = "https://t.me/mandipulseupdates", target = "_blank")),
     bslib::nav_item(shiny::a("GitHub", href = "https://github.com/404rush/mandipulse", target = "_blank"))
   )
 }
@@ -182,10 +191,18 @@ mp_app_server <- function(source = mp_data_source(), ttl = 3600) {
       if (nrow(a) == 0) return(shiny::p("No market is outside its normal range this week."))
       shiny::tagList(lapply(seq_len(nrow(a)), function(i) {
         r <- a[i, ]
-        shiny::p(shiny::span(class = paste0("mp-signal-", r$signal), tools::toTitleCase(r$signal)),
-                 " ", r$name, " ", tolower(r$commodity), ": ", r$direction, ", ",
-                 sprintf("%+.0f%%", r$pct_vs_normal), " vs normal (\u20b9", r$price_rs_kg,
-                 " per kg), ", r$weeks_running, " week(s) running, ", r$confidence, " confidence.")
+        weeks <- if (isTRUE(r$weeks_running > 1)) paste(r$weeks_running, "weeks running") else
+          "first week"
+        # One string: separate tags would put spaces before the punctuation.
+        esc <- htmltools::htmlEscape
+        shiny::p(shiny::HTML(paste0(
+          '<span class="mp-signal-', esc(r$signal), '">', esc(tools::toTitleCase(r$signal)),
+          "</span> <strong>", esc(r$name), " ", esc(tolower(r$commodity)), "</strong>: price ",
+          if (r$direction %in% "crash") "far below" else "far above", " normal. ",
+          sprintf("\u20b9%.1f/kg against a normal \u20b9%.1f (%+.0f%%), ",
+                  r$price_rs_kg, r$normal_rs_kg, r$pct_vs_normal),
+          weeks, ", ", esc(r$confidence), " confidence."
+        )))
       }))
     })
 
@@ -196,17 +213,26 @@ mp_app_server <- function(source = mp_data_source(), ttl = 3600) {
       }
       shiny::tagList(lapply(unique(r$source), function(src) {
         x <- r[r$source == src, ]
-        shiny::p(shiny::strong(name_of(src), " ", tolower(x$commodity[1])), " is on ",
-                 x$source_signal[1], ". Usually followed by: ",
-                 paste0(name_of(x$follower), " (", round(100 * x$pass_through),
-                        "% of a move within a month; now ", pct(x$follower_pct_vs_norm),
-                        " vs normal)", collapse = ", "), ".")
+        esc <- htmltools::htmlEscape
+        shiny::p(shiny::HTML(paste0(
+          "<strong>", esc(name_of(src)), " ", esc(tolower(x$commodity[1])), "</strong> is on ",
+          esc(x$source_signal[1]), ". Usually followed by: ",
+          paste0(esc(name_of(x$follower)), " (", round(100 * x$pass_through),
+                 "% of a move within a month; now ", pct(x$follower_pct_vs_norm),
+                 " vs normal)", collapse = ", "), "."
+        )))
       }))
     })
 
+    # On a phone the legend goes under the diagram, so the market names fit.
+    narrow <- shiny::reactive({
+      w <- session$clientData$output_network_width
+      !is.null(w) && w < 640
+    })
     output$network <- shiny::renderPlot({
-      mp_plot_network(d()$panel, d()$spillovers, d()$latest, input$net_commodity)
-    }, res = 96)
+      mp_plot_network(d()$panel, d()$spillovers, d()$latest, input$net_commodity,
+                      legend = if (narrow()) "bottom" else "right")
+    }, res = 96, height = function() if (narrow()) 560 else 380)
 
     # ---- Market explorer -----------------------------------------------------
     shiny::observeEvent(list(input$commodity, d()), {
@@ -356,7 +382,11 @@ mp_app_server <- function(source = mp_data_source(), ttl = 3600) {
       x <- x[x$status %in% "ok", ]
       state <- input$india_state %||% "All states"
       if (!state %in% c("", "All states")) x <- x[x$state %in% state, ]
-      if (isTRUE(input$india_flagged)) x <- x[x$signal %in% c("watch", "alert"), ]
+      # A signal counts as current only if the market reported in the last
+      # two weeks, as in the state table and the bulletin.
+      if (isTRUE(input$india_flagged)) {
+        x <- x[x$signal %in% c("watch", "alert") & x$weeks_since_data <= 2, ]
+      }
       shiny::validate(shiny::need(nrow(x) > 0, "No markets match."))
       x <- utils::head(x, 200)
       data.frame(

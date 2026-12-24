@@ -4,17 +4,30 @@
 \alias{mp_combine_prices}
 \title{Combine live, manual and backfilled prices}
 \usage{
-mp_combine_prices(...)
+mp_combine_prices(..., implausible = 10)
 }
 \arguments{
 \item{...}{Data frames from \code{\link[=mp_read_store]{mp_read_store()}}, \code{\link[=mp_read_agmarknet_dir]{mp_read_agmarknet_dir()}}
 and \code{\link[=mp_read_ogd]{mp_read_ogd()}}.}
+
+\item{implausible}{How far from the national median, as a factor, a
+price may be. \code{NULL} keeps every record.}
 }
 \value{
-One tibble.
+One tibble. Attribute \code{"implausible"} holds the dropped records.
 }
 \description{
 The daily feed and the backfill often hold the same record. Rows with
 the same market, commodity, variety, grade and day are kept once, so a
 day is not counted twice.
+}
+\details{
+A few mandis report impossible prices, such as Rs 0.01 or millions of
+rupees per quintal. A record whose modal price is more than \code{implausible}
+times above or below the median for that crop across India on that day
+is dropped (on days with fewer than 5 records, the median for that crop
+in that month is used). Real crises stay well inside this: in July and
+August 2023, at the peak of the tomato crisis, 99.9\% of tomato records
+were within 2.6 times the national median for their day. About 0.3\% of
+all records are dropped.
 }

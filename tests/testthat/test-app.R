@@ -23,7 +23,9 @@ test_that("every dashboard output renders from real-shaped data", {
     boxes <- as.character(output$crop_boxes$html)
     for (crop in c("Onion", "Tomato", "Potato")) expect_match(boxes, crop)
     expect_match(as.character(output$flagged$html), "normal range|watch|alert")
-    expect_match(as.character(output$ripple$html), "usually|Usually")
+    rip <- as.character(output$ripple$html)
+    expect_match(rip, "usually|Usually")
+    expect_false(grepl(" .", gsub("<[^>]+>", "", rip), fixed = TRUE))
 
     expect_true(nzchar(output$network$src))
     expect_true(nzchar(output$market_plot$src))
@@ -110,4 +112,55 @@ test_that("the All India page lists flagged markets and filters by state", {
     session$setInputs(india_state = "All states", india_flagged = FALSE)
     expect_match(output$india_markets, "Bengaluru APMC")
   })
+})
+
+test_that("old readings are not listed as current signals", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  dir <- withr::local_tempdir()
+  file.copy(test_path("fixtures", "data"), dir, recursive = TRUE)
+  path <- file.path(dir, "data", "analysis", "india_latest.csv")
+  x <- utils::read.csv(path, stringsAsFactors = FALSE)
+  x$weeks_since_data[x$market == "Kolar APMC"] <- 3
+  utils::write.csv(x, path, row.names = FALSE, na = "")
+  shiny::testServer(mp_app_server(file.path(dir, "data"), ttl = 0), {
+    session$setInputs(india_commodity = "Tomato", india_state = "All states", india_flagged = TRUE)
+    html <- output$india_markets
+    expect_false(grepl("Kolar APMC", html))
+    expect_match(html, "Mulbagal APMC")
+    session$setInputs(india_flagged = FALSE)
+    expect_match(output$india_markets, "Kolar APMC")
+  })
+})
+
+test_that("flagged markets read as sentences", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  dir <- withr::local_tempdir()
+  file.copy(test_path("fixtures", "data"), dir, recursive = TRUE)
+  path <- file.path(dir, "data", "analysis", "latest_prices.csv")
+  x <- utils::read.csv(path, stringsAsFactors = FALSE)
+  i <- which(x$series_id == "onion_azadpur")
+  x$signal[i] <- "watch"
+  x$direction[i] <- "spike"
+  x$weeks_since_data[i] <- 0
+  x$run_weeks[i] <- 1
+  utils::write.csv(x, path, row.names = FALSE, na = "")
+  shiny::testServer(mp_app_server(file.path(dir, "data"), ttl = 0), {
+    html <- as.character(output$flagged$html)
+    expect_match(html, "Azadpur onion</strong>: price far above normal", fixed = TRUE)
+    expect_match(html, "/kg against a normal")
+    expect_match(html, "first week")
+    expect_false(grepl("week(s)", html, fixed = TRUE))
+    expect_false(grepl(" ,", html, fixed = TRUE))
+  })
+})
+
+test_that("the network legend keeps keys for absent signals and can sit below", {
+  skip_if_not_installed("ggplot2")
+  d <- mp_load_dashboard(test_path("fixtures", "data"), ttl = 0)
+  p <- mp_plot_network(d$panel, d$spillovers, d$latest, "Tomato", legend = "bottom")
+  expect_equal(p$theme$legend.position, "bottom")
+  pts <- Filter(function(l) inherits(l$geom, "GeomPoint"), p$layers)
+  expect_true(all(vapply(pts, function(l) isTRUE(l$show.legend), logical(1))))
 })

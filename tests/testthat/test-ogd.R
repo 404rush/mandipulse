@@ -118,3 +118,32 @@ test_that("the same record from two sources counts once", {
   out <- mp_combine_prices(a, b, c)
   expect_equal(nrow(out), 3)
 })
+
+test_that("impossible prices are dropped, real extremes are kept", {
+  day <- as.Date("2026-12-15")
+  mk <- function(market, price, date = day, crop = "Onion") {
+    tibble::tibble(state = "Punjab", market = market, commodity = crop, variety = "Other",
+                   grade = "FAQ", arrival_date = date, modal_price = price)
+  }
+  normal <- mk(paste("Market", 1:20), seq(1800, 2600, length.out = 20))
+  odd <- dplyr::bind_rows(
+    mk("Patti APMC", 1),             # Rs 0.01 per kg: a typing error
+    mk("Kollengode", 65000),          # Rs 650 per kg
+    mk("Hot market", 7500),           # 3.5 times the median: a real local spike
+    mk("Cheap market", 400)           # a fifth of the median: kept
+  )
+  out <- mp_combine_prices(normal, odd)
+  expect_setequal(attr(out, "implausible")$market, c("Patti APMC", "Kollengode"))
+  expect_true(all(c("Hot market", "Cheap market") %in% out$market))
+  expect_equal(nrow(out), 22)
+  # Turned off, every record stays.
+  expect_equal(nrow(mp_combine_prices(normal, odd, implausible = NULL)), 24)
+
+  # A thin day is judged against the month: one record is not its own median.
+  thin <- mk("Lonely market", 50, date = day + 1)
+  out2 <- mp_combine_prices(normal, thin)
+  expect_equal(attr(out2, "implausible")$market, "Lonely market")
+  # Crops are judged separately.
+  tom <- mk(paste("T", 1:6), c(300, 320, 340, 360, 380, 400), crop = "Tomato")
+  expect_equal(nrow(attr(mp_combine_prices(normal, tom), "implausible")), 0)
+})

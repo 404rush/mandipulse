@@ -12,8 +12,14 @@
 #'   zero, or `NULL` if there is not enough history. The long-run drift of
 #'   the STL trend (log change per week, the median of year-on-year changes
 #'   divided by 52) is attached as the `"drift"` attribute.
+#' @param max_drift Largest long-run drift allowed, as a yearly factor
+#'   (0.2: prices may trend up by at most 20% a year, or down by at most
+#'   the same factor, 17%). With only two or three years of history
+#'   the drift is mostly noise, and projecting it forward can push the norm
+#'   below any price the market has ever had. The 13 panel markets, with
+#'   about 20 years each, drift between 3% and 15% a year.
 #' @export
-mp_seasonal_profile <- function(week, value, min_weeks = 156) {
+mp_seasonal_profile <- function(week, value, min_weeks = 156, max_drift = 0.2) {
   ok <- !is.na(value) & value > 0
   runs <- rle(ok)
   ends <- cumsum(runs$lengths)
@@ -33,6 +39,8 @@ mp_seasonal_profile <- function(week, value, min_weeks = 156) {
   seasonal <- as.numeric(fit$time.series[, "seasonal"])
   trend <- as.numeric(fit$time.series[, "trend"])
   drift <- stats::median(diff(trend, lag = 52)) / 52
+  cap <- log(1 + max_drift) / 52
+  drift <- max(-cap, min(cap, drift))
   woy <- iso_week(week[idx])
   prof <- tapply(seasonal, factor(woy, levels = 1:52), stats::median)
   prof <- as.numeric(prof)

@@ -4,7 +4,14 @@
 \alias{mp_plot_network}
 \title{Diagram of which markets lead which}
 \usage{
-mp_plot_network(panel, spillovers, latest, commodity, max_age = 2)
+mp_plot_network(
+  panel,
+  spillovers,
+  latest,
+  commodity,
+  max_age = 2,
+  legend = c("right", "bottom")
+)
 }
 \arguments{
 \item{panel}{Output of \code{\link[=mp_load_panel]{mp_load_panel()}}.}
@@ -17,6 +24,9 @@ mp_plot_network(panel, spillovers, latest, commodity, max_age = 2)
 
 \item{max_age}{Readings older than this many weeks show as "no current
 reading".}
+
+\item{legend}{Where to put the legend: \code{"right"}, or \code{"bottom"} for
+narrow screens.}
 }
 \value{
 A ggplot object, or \code{NULL} if the commodity has no markets.

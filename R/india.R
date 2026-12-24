@@ -97,8 +97,11 @@ mp_india_daily <- function(prices, commodities = mp_watchlist(), max_link_gap = 
     )
   latest <- info[info$id == info$series_id, c("series_id", "commodity", "state", "district",
                                                "market", "last_date")]
+  latest$market <- tidy_name(latest$market)
+  latest$district <- tidy_name(latest$district)
   out_info <- dplyr::left_join(latest, merged, by = "series_id")
   out_info$former_name[out_info$former_name == ""] <- NA_character_
+  out_info$former_name <- tidy_name(out_info$former_name)
   list(daily = daily,
        info = out_info[c("series_id", "commodity", "state", "district", "market",
                          "first_date", "last_date", "former_name")])
@@ -112,6 +115,8 @@ mp_india_daily <- function(prices, commodities = mp_watchlist(), max_link_gap = 
 #' @param max_age Markets whose latest reading is older than this many
 #'   weeks (before the latest week anywhere) are left out.
 #' @return One row per current market and commodity, most unusual first.
+#'   A market whose norm lies outside every price it has reported gets
+#'   status `"unreliable_norm"` and no signal.
 #' @export
 mp_india_latest <- function(shocks, info, max_age = 4) {
   cols <- c("series_id", "commodity", "state", "district", "market", "week", "value",
@@ -133,6 +138,18 @@ mp_india_latest <- function(shocks, info, max_age = 4) {
     dplyr::ungroup()
   latest$weeks_since_data <- as.integer(as_of - latest$week) %/% 7L
   latest <- latest[latest$weeks_since_data <= max_age, ]
+  # With two or three years of history the seasonal pattern is noisy, and a
+  # norm can land outside every price the market has reported. Such a norm
+  # is not credible: mark it, so it is left out of signals and tables.
+  seen <- shocks[!is.na(shocks$value) & !(shocks$filled %in% TRUE), ]
+  rng <- tapply(seen$value, seen$series_id, range, simplify = FALSE)
+  lo <- vapply(rng[latest$series_id], `[`, numeric(1), 1)
+  hi <- vapply(rng[latest$series_id], `[`, numeric(1), 2)
+  odd <- latest$status %in% "ok" & !is.na(latest$norm_value) &
+    (latest$norm_value < lo | latest$norm_value > hi)
+  latest$status[odd] <- "unreliable_norm"
+  latest$signal[odd] <- NA_character_
+  latest$direction[odd] <- NA_character_
   out <- dplyr::left_join(latest, info[c("series_id", "commodity", "state", "district",
                                          "market")], by = "series_id")
   out <- out[cols]
@@ -169,4 +186,15 @@ mp_india_states <- function(latest, max_age = 2) {
     ) |>
     dplyr::arrange(.data$commodity, dplyr::desc(.data$alerts_up + .data$alerts_down),
                    dplyr::desc(.data$markets))
+}
+
+# "Pattukottai(Uzhavar Sandhai )" -> "Pattukottai (Uzhavar Sandhai)";
+# "New Grain Market , Panchkula" -> "New Grain Market, Panchkula".
+tidy_name <- function(x) {
+  x <- gsub("\\s+", " ", x)
+  x <- gsub("\\s+([),])", "\\1", x)
+  x <- gsub("\\(\\s+", "(", x)
+  x <- gsub("([^ (])\\(", "\\1 (", x)
+  x <- gsub(",(\\S)", ", \\1", x)
+  trimws(x)
 }

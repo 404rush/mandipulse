@@ -38,8 +38,9 @@ message a second to a chat and 20 a minute to a group).
 \item If Telegram cannot read the HTML, sends the same text as plain text.
 \item If a group was upgraded and moved to a new chat ID, sends there and
 warns that \code{TELEGRAM_CHAT_ID} should be updated.
-\item If the token is wrong (401) or the bot was blocked or removed (403),
-stops: every other message would fail the same way.
+\item If a secret is missing or malformed, the token is wrong (401) or the
+bot was blocked or removed (403), stops: every other message would fail
+the same way.
 \item Any other failure is recorded and the next message is tried.
 }
 }

@@ -115,3 +115,12 @@ test_that("a market with exactly two years of data does not stop the pipeline", 
   expect_equal(unique(s$status[s$series_id == "a"]), "insufficient_history")
   expect_true("ok" %in% s$status[s$series_id == "b"])
 })
+
+test_that("market names lose stray spaces", {
+  expect_equal(
+    tidy_name(c("Pattukottai(Uzhavar Sandhai )", "New Grain Market , Panchkula APMC",
+                "Jodhpur (F&V) APMC", "  Kolar  APMC ", NA)),
+    c("Pattukottai (Uzhavar Sandhai)", "New Grain Market, Panchkula APMC",
+      "Jodhpur (F&V) APMC", "Kolar APMC", NA)
+  )
+})

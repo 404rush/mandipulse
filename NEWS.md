@@ -1,6 +1,78 @@
 Changelog: all notable changes to Mandi Pulse, newest first. Dates are IST.
 Versions follow the `Version` field in `DESCRIPTION`.
 
+# mandipulse 1.3.0 (25 December 2026)
+
+Launch polish. A walk through everything a visitor sees found impossible
+prices shown as alerts, old readings listed as current, missing legend
+keys and drifted figures. This release fixes them and updates every
+result to a fresh run on the live data.
+
+## Changed results
+
+* Impossible prices are now dropped before any analysis (below). With them
+  gone and the newer data:
+  * Forecast error, blend: 9.8%, 14.9%, 18.6% and 22.4% for 1 to 4 weeks
+    ahead (was 10.0%, 15.2%, 19.1% and 23.1%); "no change": 10.0%, 16.0%,
+    21.1% and 26.4%. Error reduction unchanged at 2%, 6%, 10% and 12%.
+  * **The 1-week gain is no longer significant overall** (p = 0.11, was
+    0.03), nor for any single crop. The README now says plainly that the
+    1-week forecast is, in effect, "no change".
+  * Alerts: 63% of crisis cases caught, a median 2.4 weeks after the start
+    (was 2.6), 0.36 false alarms per market per year (was 0.37). Arrivals
+    lift 1.6x (was 1.7x).
+* New finding in the README: the 80% forecast ranges hold the outcome about
+  80% of the time in ordinary weeks but only 56% to 61% in weeks inside
+  known crises.
+* The spillover table in the README was out of date: two one-way links no
+  longer run from a producing hub to a city (Bangalore leads Azadpur for
+  onion; Burdwan leads Agra for potato). The table is updated and now says
+  that a link is a statistical finding, not evidence of shipments.
+
+## Data
+
+* `mp_combine_prices()` drops records whose modal price is more than 10
+  times above or below the national median for that crop on that day
+  (argument `implausible`; `NULL` keeps all). About 0.3% of records are
+  dropped, for example Patti APMC and Rania APMC, which report Rs 0.01 per
+  quintal. The dropped records are returned as an attribute.
+* `mp_seasonal_profile()` caps the long-run drift at a factor of 1.2 a year
+  (argument `max_drift`). Short all-India histories gave some markets a
+  "normal" below any price they had ever had (Morena potato: Rs 1.5 per kg).
+  The panel markets drift 3% to 15% a year and are not affected.
+* All-India market and district names lose stray spaces
+  ("Pattukottai (Uzhavar Sandhai)", not "Pattukottai(Uzhavar Sandhai )").
+
+## Dashboard
+
+* The All India list shows a market as on watch or alert only if it
+  reported in the last two weeks, as the state table and bulletin already
+  did.
+* Alert and ripple sentences no longer have stray spaces before commas and
+  full stops, and read as sentences: "Azadpur potato: price far above
+  normal. Rs 9.6/kg against a normal Rs 5.8 (+67%), first week, high
+  confidence."
+* Legend keys for Watch, Alert and No current reading are drawn even when
+  no market is in that state (ggplot2 3.5 dropped them).
+* On a phone, the "who leads whom" diagram puts its legend underneath, so
+  market names are no longer cut off.
+* Links to the bulletin and the Telegram channel in the navigation bar and
+  the About page.
+
+## Bulletin
+
+* Links to the Telegram channel and the dashboard at the top.
+* Arrivals more than 8 weeks older than the latest prices are no longer
+  shown as current signals (CEDA's archive ends in October 2025).
+* The validation paragraphs have their own heading, "How well it works",
+  instead of sitting under "Live record"; sources have their own heading.
+* "1 of 5 readings is low confidence", not "are".
+
+## Docker
+
+* Images are also tagged with the package version (for example `1.3.0`),
+  so a release can be pinned.
+
 # mandipulse 1.2.1 (24 December 2026)
 
 Telegram alerts hardened. 1.2.0 sent every message at once, had only been

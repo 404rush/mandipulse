@@ -94,6 +94,10 @@ year, and on **alert** at 2.25. How this works, and how often it caught past
 crises, is explained at the end.
 :::
 
+Get a message when a market goes on alert:
+[Telegram channel](https://t.me/mandipulseupdates). Explore any market:
+[dashboard](https://404rush.shinyapps.io/mandipulse/).
+
 ## This week
 
 ```{r summary, results = "asis"}
@@ -115,7 +119,8 @@ if (nrow(breadth) == 0) {
         ),
         ". Typical market: ", pct(b$median_pct_vs_norm), " vs its norm.",
         if (b$low_confidence > 0) paste0(
-          " ", b$low_confidence, " of ", b$current, " readings are low confidence ",
+          " ", b$low_confidence, " of ", b$current,
+          if (b$low_confidence == 1) " readings is" else " readings are", " low confidence ",
           "(their baseline predates a gap in the data), so the normal range is wider than usual."
         ) else ""
       )
@@ -334,6 +339,11 @@ if (nrow(one_way) == 0) {
 ok <- arrivals[arrivals$status %in% "ok", ]
 if (nrow(ok) == 0) {
   cat("No arrivals history yet. Arrivals come from CEDA's archive, which is loaded separately.\n")
+} else if (!is.na(as_of) && as_of - max(ok$week) > 8 * 7) {
+  # Old arrival figures would look like this week's news. Show none.
+  cat(paste0("Arrival volumes come only from CEDA's archive, whose latest week is ",
+             fmt_date(max(ok$week)), ". That is too old to say anything about this week, ",
+             "so no current arrival signals are shown.\n"))
 } else {
   cat("Arrival volumes come only from CEDA's archive, which is updated monthly at best,",
       "so this section runs behind the price figures. Latest arrivals week:",
@@ -521,17 +531,9 @@ if (nrow(live_acc) == 0 || all(live_acc$scored == 0)) {
   cat("\nA few weeks of live forecasts say little; the gap with the backtest matters once",
       "there are a few hundred.\n")
 }
-rec <- alert_record[alert_record$commodity == "All", ]
-if (nrow(rec) > 0) {
-  sp <- rec[rec$direction == "spike", ]
-  if (nrow(sp) == 1) {
-    cat(sprintf(paste("\n**Do alerts last?** Of %d spike alerts in the real-time history,",
-                      "%.0f%% still had prices at least 15%% above the alert week's normal 4 weeks",
-                      "later (median price change over those 4 weeks: %+.0f%%)."),
-                sp$alerts, 100 * sp$held, 100 * sp$median_change), "\n")
-  }
-}
 ```
+
+## How well it works
 
 ```{r calibration, results = "asis"}
 check <- read_csv("event_check")
@@ -569,11 +571,24 @@ if (nrow(loo) > 0 && nrow(thresholds) > 0) {
     " on the list).\n", sep = ""
   )
 }
+rec <- alert_record[alert_record$commodity == "All", ]
+if (nrow(rec) > 0) {
+  sp <- rec[rec$direction == "spike", ]
+  if (nrow(sp) == 1) {
+    cat(sprintf(paste("\n**Do alerts last?** Of %d spike alerts in the real-time history,",
+                      "%.0f%% still had prices at least 15%% above the alert week's normal 4 weeks",
+                      "later (median price change over those 4 weeks: %+.0f%%)."),
+                sp$alerts, 100 * sp$held, 100 * sp$median_change), "\n")
+  }
+}
 ```
 
-**Sources.** Agmarknet, Directorate of Marketing and Inspection, Ministry of
+## Sources
+
+Agmarknet, Directorate of Marketing and Inspection, Ministry of
 Agriculture and Farmers Welfare, via the Open Government Data Platform India
 (Government Open Data License, India). `r ceda_citation`. CEDA does not endorse
 this analysis.
 
-Code: [github.com/404rush/mandipulse](https://github.com/404rush/mandipulse)
+Code: [github.com/404rush/mandipulse](https://github.com/404rush/mandipulse).
+Alerts: [t.me/mandipulseupdates](https://t.me/mandipulseupdates).

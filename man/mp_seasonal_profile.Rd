@@ -4,7 +4,7 @@
 \alias{mp_seasonal_profile}
 \title{Typical seasonal pattern of a weekly series}
 \usage{
-mp_seasonal_profile(week, value, min_weeks = 156)
+mp_seasonal_profile(week, value, min_weeks = 156, max_drift = 0.2)
 }
 \arguments{
 \item{week}{Week start dates.}
@@ -12,6 +12,13 @@ mp_seasonal_profile(week, value, min_weeks = 156)
 \item{value}{Weekly values, \code{NA} where missing.}
 
 \item{min_weeks}{Shortest unbroken stretch accepted (default three years).}
+
+\item{max_drift}{Largest long-run drift allowed, as a yearly factor
+(0.2: prices may trend up by at most 20\% a year, or down by at most
+the same factor, 17\%). With only two or three years of history
+the drift is mostly noise, and projecting it forward can push the norm
+below any price the market has ever had. The 13 panel markets, with
+about 20 years each, drift between 3\% and 15\% a year.}
 }
 \value{
 A numeric vector of 52 log-scale seasonal effects that average to

@@ -83,6 +83,15 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # Tag each image with the package version too (for example 1.3.0), so
+      # people can pin a release instead of a commit.
+      - name: Read the package version
+        if: github.event_name != 'pull_request'
+        id: version
+        run: |
+          v=$(grep '^Version:' DESCRIPTION | sed 's/Version:[[:space:]]*//' | tr -d '[:space:]')
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
       - name: Publish
         if: github.event_name != 'pull_request'
         uses: docker/build-push-action@v6
@@ -91,9 +100,11 @@ jobs:
           push: true
           tags: |
             ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}:${{ steps.version.outputs.version }}
             ${{ env.IMAGE }}:${{ github.sha }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.description=Mandi Pulse dashboard and API
             org.opencontainers.image.licenses=MIT
+            org.opencontainers.image.version=${{ steps.version.outputs.version }}
           cache-from: type=gha

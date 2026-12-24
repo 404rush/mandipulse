@@ -111,3 +111,14 @@ test_that("latest status covers every panel series and breadth counts current on
                stats::median(latest$pct_vs_norm[latest$commodity == "Tomato"]))
   expect_equal(b$current[b$commodity == "Onion"], 0) # stale and missing excluded
 })
+
+test_that("a steep trend from short history is capped", {
+  wk <- seq(as.Date("2023-01-02"), by = "week", length.out = 156)
+  season <- sin(2 * pi * seq_along(wk) / 52) * 0.1
+  falling <- exp(log(2000) - 0.6 * seq_along(wk) / 52 + season)   # -45% a year
+  p <- mp_seasonal_profile(wk, falling, min_weeks = 104)
+  expect_equal(exp(52 * attr(p, "drift")), 1 / 1.2, tolerance = 0.01)   # capped
+  gentle <- exp(log(2000) + 0.05 * seq_along(wk) / 52 + season)   # +5% a year
+  p2 <- mp_seasonal_profile(wk, gentle, min_weeks = 104)
+  expect_equal(exp(52 * attr(p2, "drift")) - 1, exp(0.05) - 1, tolerance = 0.01)
+})
