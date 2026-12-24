@@ -30,7 +30,7 @@ an interactive Shiny dashboard and a REST API, packaged in one Docker image.
 | 3 | Cross-market spillovers (does Lasalgaon lead Azadpur?) and backtested forecasts | Done |
 | 4 | Shiny dashboard, plumber API, Docker image built and tested in CI | Done |
 | 5 | All-India coverage, history from data.gov.in, arrivals as an early warning, out-of-sample validation and benchmark models | Done (1.1.0) |
-| 6 | Honest scoring: real-time alert history, strict leakage test, significance tests, permanent forecast log, Telegram alerts | Done (1.2.0) |
+| 6 | Honest scoring: real-time alert history, strict leakage test, significance tests, permanent forecast log, Telegram alerts | Done (1.2.0; alerts hardened in 1.2.1) |
 
 Every change is listed in [NEWS.md](NEWS.md), the changelog.
 
@@ -343,8 +343,29 @@ the log). Each one says which market, how far from normal and how
 confident, why where the data shows it (arrivals below normal, a leading
 market already moving), how often past alerts for that crop held, and how
 many markets across India are on alert. Nothing is sent in a quiet week.
-Names from the data are escaped, and a failed send never shows the bot
-token or stops the bulletin. See *Setup* to turn it on.
+See *Setup* to turn it on.
+
+The sender is built for the ways a bot can fail:
+
+| Case | What happens |
+|---|---|
+| Run twice in a week, or rerun after a failure | Each sent alert is recorded in `data/log/sent.csv` and never sent again |
+| Data more than 14 days old | Nothing is sent, and the run shows a warning |
+| Log or sent list cannot be read | Nothing is sent, so old alerts are not repeated |
+| Alert with a missing or broken number | Left out of the message |
+| Many alerts at once | The 10 furthest from normal are sent, with a count of the rest and a note to check the data first if half the markets alert |
+| Message over Telegram's 4,096-character limit | Split into parts of at most 3,500 characters |
+| Telegram's rate limits (1 message a second per chat, 20 a minute per group) | Messages are spaced 1.1 seconds apart, or 3.1 seconds for groups and channels; a "too many requests" reply is retried after the wait Telegram asks for (at most a minute) |
+| Telegram or the network briefly down | Up to 4 tries, waiting longer each time; 30-second timeout |
+| Telegram cannot read the formatting | The message is sent again as plain text |
+| Group upgraded to a supergroup | Sent to the new chat, with a warning to update `TELEGRAM_CHAT_ID` |
+| Wrong token, bot blocked or removed, or a malformed secret | Stops after the first failure instead of failing every message |
+| Secret pasted with spaces or a line break | Trimmed |
+
+Names from the data are escaped, errors never show the bot token, and a
+failed send never stops the bulletin. The step runs before the weekly
+commit, so the sent list is saved with that week's tables; if any message
+fails, the step is marked failed in the Actions log.
 
 ## Dashboard and API
 
@@ -443,7 +464,10 @@ containers and sets `PORT`.
    message, then open `https://api.telegram.org/bot<token>/getUpdates` in a
    browser and copy the `chat` `id` from the reply. Add both as repository
    secrets, `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`. Until they are set,
-   the weekly run only prints what it would send.
+   the weekly run only prints what it would send. A group or channel ID
+   starts with `-`; a public channel can also be given as `@name`. If the
+   bot is in a group that later becomes a supergroup, the Actions log shows
+   the new ID to put in the secret.
 
 Locally, copy `.Renviron.example` to `.Renviron`, fill in the keys and
 restart R:
@@ -479,8 +503,9 @@ tested on synthetic series where the right answer is known: a planted
 two-week lead, a mean-reverting market, a city that copies its hub three
 weeks later, and two checks that forecasts never use data from after their
 origin, one of them rebuilding everything from daily data with the future
-deleted. The permanent log is tested to only ever grow, and the Telegram
-sender to never show its token in an error. The API handlers are tested on trimmed copies of real output
+deleted. The permanent log is tested to only ever grow. The Telegram
+sender is tested against a mocked Telegram for each case in the table
+above, including that its token never appears in an error. The API handlers are tested on trimmed copies of real output
 tables, and one test starts the API as a real web server and calls it over
 HTTP. The dashboard's server logic is tested with `shiny::testServer()`.
 
@@ -513,7 +538,8 @@ data/history/       CEDA history for the panel
 data/ogd/           data.gov.in history for every market, by crop and month
 data/manual/        Agmarknet CSV exports (optional)
 data/analysis/      weekly output tables
-data/log/           permanent log of forecasts and alerts (append only)
+data/log/           permanent log of forecasts and alerts, and the alerts
+                    sent to Telegram (append only)
 .github/workflows/  checks, daily fetch, history backfill, CEDA refresh,
                     weekly bulletin and alerts, Docker build and publish,
                     dashboard deploy

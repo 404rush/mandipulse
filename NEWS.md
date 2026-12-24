@@ -1,6 +1,49 @@
 Changelog: all notable changes to Mandi Pulse, newest first. Dates are IST.
 Versions follow the `Version` field in `DESCRIPTION`.
 
+# mandipulse 1.2.1 (24 December 2026)
+
+Telegram alerts hardened. 1.2.0 sent every message at once, had only been
+tried against a mocked Telegram, and could send the same alert twice.
+
+## New
+
+* `mp_send_alerts()` sends a list of messages and returns what was sent:
+  * Spaces messages 1.1 seconds apart (3.1 seconds for groups and
+    channels) to stay inside Telegram's limits.
+  * Sends a message again as plain text if Telegram cannot read its
+    formatting.
+  * Follows a group that was upgraded to a supergroup, and warns you to
+    update `TELEGRAM_CHAT_ID`.
+  * Stops after the first failure caused by a wrong token, a blocked or
+    removed bot, or a malformed secret, instead of failing every message.
+* `mp_record_sent()` and `mp_read_sent()` keep `data/log/sent.csv`, the
+  alerts already sent. `mp_new_alerts()` skips them, so a rerun never sends
+  an alert twice.
+
+## Changed
+
+* `mp_send_telegram()`:
+  * Trims spaces and line breaks from the secrets and checks their format
+    before sending.
+  * Retries a "too many requests" reply after the wait Telegram asks for
+    (at most a minute), and retries server and network errors up to 4
+    times; 30-second timeout.
+  * Raises a classed `mp_telegram_error` with the Telegram error code. The
+    token is never in the error.
+* `mp_new_alerts()` sends nothing when the newest data is more than 14 days
+  old, and leaves out alerts with a missing or broken number.
+* `mp_alert_messages()`:
+  * Sends at most 10 alerts (the furthest from normal) and counts the rest.
+  * Warns that the data may be at fault when half the markets alert at once.
+  * Keeps each message under 3,500 characters, even with one very long block.
+  * Names a market by its ID when it is not in the panel.
+* `scripts/notify_telegram.R` sends nothing if the log or sent list cannot
+  be read, records what was sent, and marks the step failed if any message
+  failed.
+* The weekly workflow sends alerts before it commits, so the sent list is
+  saved with that week's tables.
+
 # mandipulse 1.2.0 (24 December 2026)
 
 Honest scoring. An outside review asked whether the published results used

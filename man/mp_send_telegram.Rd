@@ -7,21 +7,34 @@
 mp_send_telegram(
   text,
   token = Sys.getenv("TELEGRAM_BOT_TOKEN"),
-  chat_id = Sys.getenv("TELEGRAM_CHAT_ID")
+  chat_id = Sys.getenv("TELEGRAM_CHAT_ID"),
+  parse_mode = "HTML",
+  max_tries = 4,
+  sleep = Sys.sleep
 )
 }
 \arguments{
-\item{text}{Message text (HTML).}
+\item{text}{Message text.}
 
 \item{token}{Bot token from Telegram's BotFather. Defaults to the
 \code{TELEGRAM_BOT_TOKEN} environment variable.}
 
 \item{chat_id}{Chat, group or channel to send to. Defaults to
 \code{TELEGRAM_CHAT_ID}.}
+
+\item{parse_mode}{\code{"HTML"}, or \code{NULL} for plain text.}
+
+\item{max_tries}{Most attempts per message.}
+
+\item{sleep}{Function that waits (for tests).}
 }
 \value{
 Invisibly, the Telegram reply.
 }
 \description{
-Send a message with a Telegram bot
+Retries when Telegram asks the bot to slow down (HTTP 429, waiting as
+long as Telegram says), when Telegram has a server error, and when the
+network fails. Other errors are raised as a \code{mp_telegram_error}
+condition holding Telegram's error code and description, and never the
+request, whose URL holds the token.
 }

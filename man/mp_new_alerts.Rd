@@ -4,12 +4,24 @@
 \alias{mp_new_alerts}
 \title{Markets that went on alert this week}
 \usage{
-mp_new_alerts(latest, log_alerts)
+mp_new_alerts(
+  latest,
+  log_alerts,
+  sent = NULL,
+  today = as.Date(format(Sys.time(), tz = "Asia/Kolkata")),
+  max_age_days = 14
+)
 }
 \arguments{
 \item{latest}{Output of \code{\link[=mp_latest_status]{mp_latest_status()}} for prices.}
 
 \item{log_alerts}{The \code{alerts} element of \code{\link[=mp_read_log]{mp_read_log()}}.}
+
+\item{sent}{Alerts already sent (\code{\link[=mp_read_sent]{mp_read_sent()}}), or \code{NULL}.}
+
+\item{today}{Today's date.}
+
+\item{max_age_days}{Oldest data week that still counts as current.}
 }
 \value{
 The rows of \code{latest} that are new alerts.
@@ -18,4 +30,16 @@ The rows of \code{latest} that are new alerts.
 A market is new on alert if it is on alert in its latest week and was not
 on alert the week before, according to the permanent log
 (\code{\link[=mp_log_week]{mp_log_week()}}). On the very first logged week every alert is new.
+}
+\details{
+Some alerts are held back, so a message never says something the data
+cannot back up:
+\itemize{
+\item Rows with a missing price, norm or z-score.
+\item Alerts already sent (listed in \code{sent}), so a rerun of the weekly job
+does not send the same alert twice.
+\item Everything, if the newest data week is more than \code{max_age_days} old:
+then the data pipeline has stopped, and an old alert is not news.
+The reason is in \code{attr(result, "held_back")}.
+}
 }

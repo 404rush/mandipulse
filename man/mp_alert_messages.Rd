@@ -13,7 +13,8 @@ mp_alert_messages(
   india = NULL,
   links = c(Dashboard = "https://404rush.shinyapps.io/mandipulse/", Bulletin =
     "https://404rush.github.io/mandipulse/"),
-  max_chars = 3500
+  max_chars = 3500,
+  max_alerts = 10
 )
 }
 \arguments{
@@ -31,10 +32,15 @@ mp_alert_messages(
 
 \item{links}{Named character vector of links for the footer.}
 
-\item{max_chars}{Longest message; longer text is split between alerts.}
+\item{max_chars}{Longest message.}
+
+\item{max_alerts}{Most alerts to write out in full.}
 }
 \value{
 A character vector of messages (empty if there is nothing new).
+\code{attr(, "series")} lists, for each message, the alerts it carries, as
+\code{series_id} and \code{week}, so only alerts that were really sent are
+recorded (\code{\link[=mp_record_sent]{mp_record_sent()}}).
 }
 \description{
 One short message per new alert: which market, how far from normal, how
@@ -42,4 +48,15 @@ confident, why (arrivals and leading markets, where the data shows it)
 and how often past alerts like it held (\code{\link[=mp_alert_record]{mp_alert_record()}}). A line on
 the rest of India follows. Text is HTML for Telegram, and every name
 from the data is escaped.
+}
+\details{
+Guards against a bad week:
+\itemize{
+\item At most \code{max_alerts} alerts are written out, the furthest from normal
+first; the rest are counted in one line.
+\item If more than half the panel goes on alert at once, the message starts
+with a warning: a data problem can look like a nationwide crisis.
+\item Messages are packed under \code{max_chars} (Telegram allows 4,096), and an
+alert too long for one message keeps only its first two lines.
+}
 }
