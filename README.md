@@ -464,7 +464,10 @@ containers and sets `PORT`.
    message, then open `https://api.telegram.org/bot<token>/getUpdates` in a
    browser and copy the `chat` `id` from the reply. Add both as repository
    secrets, `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`. Until they are set,
-   the weekly run only prints what it would send. A group or channel ID
+   the weekly run only prints what it would send. To check the secrets,
+   open **Actions > telegram-test > Run workflow**: a green run and a test
+   message in your chat mean both are right, and a red run says which one
+   is wrong. A group or channel ID
    starts with `-`; a public channel can also be given as `@name`. If the
    bot is in a group that later becomes a supergroup, the Actions log shows
    the new ID to put in the secret.
@@ -541,8 +544,8 @@ data/analysis/      weekly output tables
 data/log/           permanent log of forecasts and alerts, and the alerts
                     sent to Telegram (append only)
 .github/workflows/  checks, daily fetch, history backfill, CEDA refresh,
-                    weekly bulletin and alerts, Docker build and publish,
-                    dashboard deploy
+                    weekly bulletin and alerts, Telegram test, Docker
+                    build and publish, dashboard deploy
 NEWS.md             changelog
 ```
 

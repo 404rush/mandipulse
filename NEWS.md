@@ -17,6 +17,9 @@ tried against a mocked Telegram, and could send the same alert twice.
     update `TELEGRAM_CHAT_ID`.
   * Stops after the first failure caused by a wrong token, a blocked or
     removed bot, or a malformed secret, instead of failing every message.
+* A `telegram-test` workflow, run by hand, checks both Telegram secrets
+  and sends one test message. If a secret is wrong, it says which one and
+  why.
 * `mp_record_sent()` and `mp_read_sent()` keep `data/log/sent.csv`, the
   alerts already sent. `mp_new_alerts()` skips them, so a rerun never sends
   an alert twice.

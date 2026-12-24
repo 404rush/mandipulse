@@ -1,0 +1,79 @@
+name: telegram-test
+
+# Checks the Telegram secrets and sends one test message.
+# Run it by hand: Actions > telegram-test > Run workflow.
+# A green run and a message in your chat mean both secrets are right.
+# A red run says which secret is wrong and why. It never shows the token.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the bot token and chat ID
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          # Same trimming as the alert sender: spaces and line breaks pasted
+          # with a secret are removed.
+          token=$(printf '%s' "$TELEGRAM_BOT_TOKEN" | tr -d '[:space:]')
+          chat=$(printf '%s' "$TELEGRAM_CHAT_ID" | tr -d '[:space:]')
+          [ -n "$token" ] && echo "::add-mask::$token"
+
+          if [ -z "$token" ]; then
+            echo "::error::TELEGRAM_BOT_TOKEN is not set (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+          if [ -z "$chat" ]; then
+            echo "::error::TELEGRAM_CHAT_ID is not set (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+          if [ "$token" != "$TELEGRAM_BOT_TOKEN" ] || [ "$chat" != "$TELEGRAM_CHAT_ID" ]; then
+            echo "::notice::A secret has spaces or a line break around it. The alerts trim them, so this is fine."
+          fi
+          if ! printf '%s' "$token" | grep -Eq '^[0-9]+:[A-Za-z0-9_-]{20,}$'; then
+            echo "::error::TELEGRAM_BOT_TOKEN does not look like a bot token (digits, a colon, then letters). Copy it again from @BotFather."
+            exit 1
+          fi
+          if ! printf '%s' "$chat" | grep -Eq '^-?[0-9]+$|^@[A-Za-z][A-Za-z0-9_]{4,}$'; then
+            echo "::error::TELEGRAM_CHAT_ID must be a number (groups and channels start with -) or a public channel name such as @mychannel."
+            exit 1
+          fi
+
+          api="https://api.telegram.org/bot$token"
+
+          # 1. Is the token valid?
+          me=$(curl -sS --max-time 30 "$api/getMe" || true)
+          if [ "$(printf '%s' "$me" | jq -r '.ok' 2>/dev/null)" != "true" ]; then
+            why=$(printf '%s' "$me" | jq -r '.description // empty' 2>/dev/null)
+            echo "::error::TELEGRAM_BOT_TOKEN was rejected: ${why:-no answer from Telegram}. Copy the token again from @BotFather."
+            exit 1
+          fi
+          bot=$(printf '%s' "$me" | jq -r '.result.username')
+          echo "Token OK: it belongs to the bot @$bot"
+
+          # 2. Can the bot post in the chat?
+          text="Mandi Pulse test message from @$bot. If you can read this, the Telegram secrets work."
+          sent=$(curl -sS --max-time 30 "$api/sendMessage" \
+            --data-urlencode "chat_id=$chat" --data-urlencode "text=$text" || true)
+          if [ "$(printf '%s' "$sent" | jq -r '.ok' 2>/dev/null)" != "true" ]; then
+            why=$(printf '%s' "$sent" | jq -r '.description // empty' 2>/dev/null)
+            moved=$(printf '%s' "$sent" | jq -r '.parameters.migrate_to_chat_id // empty' 2>/dev/null)
+            if [ -n "$moved" ]; then
+              echo "::error::This group became a supergroup. Set TELEGRAM_CHAT_ID to $moved and run this again."
+            else
+              echo "::error::The token works, but the bot could not post to TELEGRAM_CHAT_ID: ${why:-no answer from Telegram}."
+              echo "Check that the ID is right, that you sent the bot a message first, and for a channel that the bot is an admin."
+            fi
+            exit 1
+          fi
+          where=$(printf '%s' "$sent" | jq -r '.result.chat | .title // .username // .first_name // "the chat"')
+          kind=$(printf '%s' "$sent" | jq -r '.result.chat.type')
+          echo "Chat ID OK: test message sent to $where ($kind)."
