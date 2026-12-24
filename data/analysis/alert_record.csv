@@ -1,0 +1,9 @@
+"commodity","direction","alerts","held","median_change"
+"Onion","crash",15,0.9333,0
+"Onion","spike",34,0.9706,-0.1962
+"Potato","crash",35,0.9143,0.0833
+"Potato","spike",14,0.9286,0.1013
+"Tomato","crash",45,0.8222,0.1976
+"Tomato","spike",47,0.8936,-0.3632
+"All","crash",95,0.8737,0.1467
+"All","spike",95,0.9263,-0.2027
