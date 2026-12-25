@@ -17,6 +17,8 @@ weeks (before the latest week anywhere) are left out.}
 }
 \value{
 One row per current market and commodity, most unusual first.
+A market whose norm lies outside every price it has reported gets
+status \code{"unreliable_norm"} and no signal.
 }
 \description{
 Latest reading for every market in India

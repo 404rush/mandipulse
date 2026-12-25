@@ -378,6 +378,8 @@ html_to_text <- function(x) {
   x <- gsub("<[^>]+>", "", x)
   x <- gsub("&lt;", "<", x, fixed = TRUE)
   x <- gsub("&gt;", ">", x, fixed = TRUE)
+  x <- gsub("&quot;", "\"", x, fixed = TRUE)
+  x <- gsub("&#39;", "'", x, fixed = TRUE)
   gsub("&amp;", "&", x, fixed = TRUE)
 }
 

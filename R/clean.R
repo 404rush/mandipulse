@@ -70,3 +70,60 @@ parse_arrival_date <- function(x) {
 parse_price <- function(x) {
   suppressWarnings(as.numeric(gsub("[,\\s]", "", x, perl = TRUE)))
 }
+
+#' Records and weeks left out of the analysis, and why
+#'
+#' One row per market, crop and rule, so anyone can check what was dropped:
+#'
+#' * `impossible_price`: records more than 10 times above or below the
+#'   national median for the crop that day ([mp_combine_prices()]).
+#' * `repeated_price`: weeks marked `repeated` by [mp_weekly_series()]
+#'   (`max_repeat`; the all-India screen uses 3).
+#'
+#' @param prices Output of [mp_combine_prices()].
+#' @param india_weekly Weekly all-India series from [mp_weekly_series()].
+#' @param info `info` from [mp_india_daily()].
+#' @param keep_weeks Only markets with a drop in the last `keep_weeks`
+#'   weeks are listed, to keep the weekly file small.
+#' @return A tibble: `rule`, `commodity`, `state`, `market`, `n` (records
+#'   or weeks), `first`, `last` and `typical_price` (median of the dropped
+#'   values, rupees per quintal).
+#' @export
+mp_data_quality <- function(prices, india_weekly = NULL, info = NULL, keep_weeks = 52) {
+  empty <- tibble::tibble(rule = character(), commodity = character(), state = character(),
+                          market = character(), n = integer(), first = as.Date(character()),
+                          last = as.Date(character()), typical_price = numeric())
+  out <- list(empty)
+  bad <- attr(prices, "implausible")
+  if (!is.null(bad) && nrow(bad) > 0) {
+    out[[length(out) + 1]] <- tibble::as_tibble(bad) |>
+      dplyr::mutate(modal_price = suppressWarnings(as.numeric(.data$modal_price))) |>
+      dplyr::group_by(.data$commodity, .data$state, .data$market) |>
+      dplyr::summarise(n = dplyr::n(), first = min(.data$arrival_date), last = max(.data$arrival_date),
+                       typical_price = stats::median(.data$modal_price, na.rm = TRUE), .groups = "drop") |>
+      dplyr::mutate(rule = "impossible_price")
+  }
+  if (!is.null(india_weekly) && "repeated" %in% names(india_weekly) && any(india_weekly$repeated)) {
+    # Repeated weeks keep their (repeated) value, so it is the typical price.
+    rep <- india_weekly[india_weekly$repeated, ]
+    meta <- if (is.null(info)) NULL else info[match(rep$series_id, info$series_id), ]
+    parts <- strsplit(rep$series_id, "|", fixed = TRUE)
+    rep_tbl <- tibble::tibble(
+      commodity = if (is.null(meta)) vapply(parts, `[`, "", 1) else meta$commodity,
+      state = if (is.null(meta)) vapply(parts, `[`, "", 2) else meta$state,
+      market = if (is.null(meta)) vapply(parts, `[`, "", 3) else meta$market,
+      week = rep$week, value = rep$value
+    )
+    out[[length(out) + 1]] <- rep_tbl |>
+      dplyr::group_by(.data$commodity, .data$state, .data$market) |>
+      dplyr::summarise(n = dplyr::n(), first = min(.data$week), last = max(.data$week),
+                       typical_price = stats::median(.data$value, na.rm = TRUE), .groups = "drop") |>
+      dplyr::mutate(rule = "repeated_price")
+  }
+  res <- dplyr::bind_rows(out)
+  res$n <- as.integer(res$n)
+  if (nrow(res) > 0 && is.finite(keep_weeks)) res <- res[res$last > max(res$last) - 7 * keep_weeks, ]
+  res$typical_price <- signif(res$typical_price, 4)
+  res[order(res$rule, -res$n, res$commodity, res$state, res$market),
+      c("rule", "commodity", "state", "market", "n", "first", "last", "typical_price")]
+}

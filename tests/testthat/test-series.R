@@ -94,3 +94,67 @@ test_that("arrivals are summed per market and day", {
                       arrivals_tonnes = c(10, 15))
   expect_equal(mp_arrivals_daily(NULL, h)$arrivals_tonnes, 25)
 })
+
+test_that("repeated prices are marked after max_repeat identical reports", {
+  expect_equal(flag_repeats(c(5, 5, 5, 5, 5, 6), 3), c(FALSE, FALSE, FALSE, TRUE, TRUE, FALSE))
+  # A week with no report does not break the run.
+  expect_equal(flag_repeats(c(5, 5, 5, NA, 5, 5), 3), c(FALSE, FALSE, FALSE, FALSE, TRUE, TRUE))
+  expect_equal(flag_repeats(c(5, 5, 5, NA, 5, 5, 5, NA, 5), 3), c(rep(FALSE, 3), FALSE, TRUE, TRUE, TRUE, FALSE, TRUE))
+  # Prices that change are never marked, whatever max_repeat is.
+  expect_false(any(flag_repeats(c(1, 2, 3, 4), 1)))
+  expect_equal(flag_repeats(c(5, 5, 5), Inf), c(FALSE, FALSE, FALSE))
+  expect_equal(flag_repeats(numeric(0), 3), logical(0))
+  expect_equal(flag_repeats(7, 3), FALSE)
+  expect_equal(flag_repeats(c(NA, NA), 1), c(FALSE, FALSE))
+  expect_error(flag_repeats(c(1, 2), 0), "at least 1")
+  expect_error(flag_repeats(c(1, 2), NA), "at least 1")
+})
+
+test_that("mp_weekly_series marks repeats but keeps the history unbroken", {
+  days <- seq(as.Date("2024-01-01"), by = "week", length.out = 20)
+  daily <- data.frame(series_id = "s", date = days,
+                      modal_price = c(rep(1000, 3), rep(200, 8), 1000 + 10 * (1:9)))
+  w0 <- mp_weekly_series(daily)
+  expect_false(any(w0$repeated))
+  w <- mp_weekly_series(daily, max_repeat = 3)
+  expect_equal(which(w$repeated), 7:11)
+  # Nothing is blanked or interpolated: the series is exactly as reported.
+  expect_equal(w$value, w0$value)
+  expect_equal(w$filled, w0$filled)
+  expect_true("repeated" %in% names(mp_weekly_series(daily[0, ], max_repeat = 3)))
+})
+
+test_that("a repeated price is not a current reading in the all-India view", {
+  days <- seq(as.Date("2020-01-06"), by = "week", length.out = 170)
+  set.seed(4)
+  p <- round(1000 * exp(0.3 * sin(2 * pi * seq_along(days) / 52) + cumsum(rnorm(170, 0, 0.03))))
+  p[161:170] <- p[160]   # the last ten weeks repeat one price
+  daily <- data.frame(series_id = "potato|s|m", date = days, modal_price = p)
+  info <- data.frame(series_id = "potato|s|m", commodity = "Potato", state = "S", district = "D",
+                     market = "M", first_date = min(days), last_date = max(days), former_name = NA)
+  lat0 <- mp_india_latest(mp_detect_shocks(mp_weekly_series(daily), min_weeks = 104), info)
+  expect_equal(lat0$weeks_since_data, 0)
+  lat <- mp_india_latest(mp_detect_shocks(mp_weekly_series(daily, max_repeat = 3), min_weeks = 104), info)
+  # The latest real reading is week 163 (the third repeat), seven weeks old: too old to list.
+  expect_equal(nrow(lat), 0)
+})
+
+test_that("mp_data_quality lists impossible and repeated prices by market", {
+  p <- data.frame(state = "S", market = "M", commodity = "Potato", modal_price = 1000,
+                  arrival_date = as.Date("2026-01-05"))
+  attr(p, "implausible") <- data.frame(state = "S", market = c("Bad", "Bad"), commodity = "Onion",
+                                       modal_price = c("0.01", "0.02"),
+                                       arrival_date = as.Date(c("2026-01-05", "2026-01-12")))
+  days <- seq(as.Date("2025-06-02"), by = "week", length.out = 12)
+  daily <- data.frame(series_id = "potato|s|m", date = days, modal_price = c(900, rep(200, 8), 950, 960, 970))
+  w <- mp_weekly_series(daily, max_repeat = 3)
+  info <- data.frame(series_id = "potato|s|m", commodity = "Potato", state = "S", market = "M")
+  dq <- mp_data_quality(p, w, info, keep_weeks = Inf)
+  expect_equal(dq$rule, c("impossible_price", "repeated_price"))
+  expect_equal(dq$n, c(2L, 5L))
+  expect_equal(dq$typical_price, c(0.01 + 0.005, 200))
+  expect_equal(dq$market[2], "M")
+  p0 <- p[0, ]; attr(p0, "implausible") <- NULL
+  expect_equal(nrow(mp_data_quality(p0)), 0)
+  expect_named(mp_data_quality(p0), c("rule", "commodity", "state", "market", "n", "first", "last", "typical_price"))
+})

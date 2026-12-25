@@ -48,7 +48,14 @@ breakdown <- read_csv("forecast_breakdown")
 alert_record <- read_csv("alert_record")
 live_acc <- read_csv("live_accuracy")
 loo <- read_csv("event_leave_one_out")
+quality <- read_csv("data_quality", c("first", "last"))
 
+# Names come from the data source. Escape HTML and Markdown so a name can
+# never add markup, links or scripts to the published page.
+safe <- function(x) {
+  x <- htmltools::htmlEscape(as.character(x))
+  gsub("([\\\\`*_\\[\\]#])", "\\\\\\1", x, perl = TRUE)
+}
 market_name <- function(id) {
   nm <- panel$live_market[match(id, panel$series_id)]
   ifelse(is.na(nm), id, nm)
@@ -182,7 +189,8 @@ if (nrow(ripple) == 0) {
 
 Every mandi that reports to Agmarknet, not only the panel above, checked
 against its own seasonal norm. A market needs two years of history for a
-norm.
+norm. A price repeated for more than three weeks in a row counts as not
+reported, because small markets often enter last week's price again.
 
 ```{r india, results = "asis"}
 if (nrow(india) == 0) {
@@ -206,13 +214,22 @@ if (nrow(india) == 0) {
   }))
   print(knitr::kable(per_crop, align = "lrrccr"))
   cat("\n")
+  if (nrow(quality) > 0) {
+    reps <- quality[quality$rule == "repeated_price", ]
+    # Markets whose latest repeated week is the newest week in the file.
+    rep_now <- if (nrow(reps)) reps[reps$last >= max(reps$last) - 7, ] else reps
+    bad <- quality[quality$rule == "impossible_price", ]
+    cat("\nLeft out:", nrow(rep_now), "markets whose latest price only repeats earlier weeks, and",
+        sum(bad$n), "impossible price records in the last year (full list:",
+        "[data_quality.csv](https://github.com/404rush/mandipulse/blob/main/data/analysis/data_quality.csv)).\n\n")
+  }
   if (nrow(india_states) > 0) {
     hot <- india_states[india_states$alerts_up + india_states$alerts_down > 0, ]
     hot <- utils::head(hot[order(-(hot$alerts_up + hot$alerts_down)), ], 10)
     if (nrow(hot) > 0) {
       cat("\nStates with the most markets on alert:\n\n")
       print(knitr::kable(data.frame(
-        Crop = hot$commodity, State = hot$state, Markets = hot$markets,
+        Crop = hot$commodity, State = safe(hot$state), Markets = hot$markets,
         `Alerts up` = hot$alerts_up, `Alerts down` = hot$alerts_down,
         `Median vs normal` = pct(hot$median_pct_vs_norm), check.names = FALSE
       ), align = "llrrrr"))
@@ -224,7 +241,7 @@ if (nrow(india) == 0) {
   if (nrow(top) > 0) {
     cat("\nMarkets furthest from normal:\n\n")
     print(knitr::kable(data.frame(
-      Crop = top$commodity, Market = top$market, District = top$district, State = top$state,
+      Crop = top$commodity, Market = safe(top$market), District = safe(top$district), State = safe(top$state),
       `Price (per kg)` = rs_kg(top$value), Normal = rs_kg(top$norm_value),
       `vs normal` = pct(top$pct_vs_norm), check.names = FALSE
     ), align = "llllrrr"))
@@ -415,7 +432,7 @@ if (nrow(gaps) > 0) {
   why <- ifelse(gaps$status != "ok", unname(status_text[gaps$status]),
                 paste0("last reading ", gaps$weeks_since_data, " weeks ago"))
   cat("Markets without a current reading:\n\n")
-  cat(paste0("- ", gaps$market, " (", gaps$commodity, "): ", why, "\n"), sep = "")
+  cat(paste0("- ", safe(gaps$market), " (", gaps$commodity, "): ", why, "\n"), sep = "")
   cat("\n")
 }
 low <- latest[latest$confidence %in% "low" & latest$weeks_since_data <= 2, ]

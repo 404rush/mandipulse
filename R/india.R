@@ -132,7 +132,10 @@ mp_india_latest <- function(shocks, info, max_age = 4) {
     ))
   }
   as_of <- max(shocks$week)
-  latest <- shocks[!is.na(shocks$value) & !(shocks$filled %in% TRUE), ] |>
+  # A repeated price (see mp_weekly_series(max_repeat)) is not a new reading.
+  repeated <- if ("repeated" %in% names(shocks)) shocks$repeated %in% TRUE else FALSE
+  reported <- !is.na(shocks$value) & !(shocks$filled %in% TRUE) & !repeated
+  latest <- shocks[reported, ] |>
     dplyr::group_by(.data$series_id) |>
     dplyr::slice_max(.data$week, n = 1, with_ties = FALSE) |>
     dplyr::ungroup()
@@ -141,7 +144,7 @@ mp_india_latest <- function(shocks, info, max_age = 4) {
   # With two or three years of history the seasonal pattern is noisy, and a
   # norm can land outside every price the market has reported. Such a norm
   # is not credible: mark it, so it is left out of signals and tables.
-  seen <- shocks[!is.na(shocks$value) & !(shocks$filled %in% TRUE), ]
+  seen <- shocks[reported, ]
   rng <- tapply(seen$value, seen$series_id, range, simplify = FALSE)
   lo <- vapply(rng[latest$series_id], `[`, numeric(1), 1)
   hi <- vapply(rng[latest$series_id], `[`, numeric(1), 2)

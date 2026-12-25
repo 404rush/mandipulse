@@ -25,7 +25,10 @@ permissions:
   contents: write
 
 concurrency:
-  group: data-commit
+  # One group per workflow: GitHub keeps only one pending run per group, so
+  # a shared group let a newly queued workflow cancel another's pending run.
+  # Each workflow writes its own folder; pushes retry with a rebase.
+  group: ${{ github.workflow }}
   cancel-in-progress: false
 
 jobs:
@@ -63,6 +66,9 @@ jobs:
             echo "No new history."
           else
             git commit -m "data: OGD history $(TZ=Asia/Kolkata date +%F)"
-            git pull --rebase
-            git push
+            for i in 1 2 3 4 5; do
+              git pull --rebase && git push && break
+              echo "Push failed (attempt $i), retrying"; sleep $((i * 15))
+              [ "$i" = 5 ] && exit 1
+            done
           fi

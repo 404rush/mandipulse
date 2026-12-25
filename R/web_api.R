@@ -227,7 +227,8 @@ mp_api_leaders <- function(d, commodity = NULL) {
 #' @rdname mp_api_handlers
 #' @param state Optional state name (any case).
 #' @param signal Optional signal: `alert`, `watch`, `normal` or `flagged`
-#'   (watch or alert).
+#'   (watch or alert). `alert`, `watch` and `flagged` return only current
+#'   readings (from the last two weeks), as the dashboard does.
 #' @export
 mp_api_india <- function(d, commodity = NULL, state = NULL, signal = NULL) {
   x <- d$india
@@ -247,6 +248,9 @@ mp_api_india <- function(d, commodity = NULL, state = NULL, signal = NULL) {
     }
     keep <- if (signal == "flagged") c("watch", "alert") else signal
     x <- x[x$signal %in% keep, ]
+    # A watch or alert counts only while it is current, as on the dashboard
+    # and in the bulletin (a reading from the last two weeks).
+    if (signal != "normal") x <- x[x$weeks_since_data %in% 0:2, ]
   }
   data.frame(
     market = x$series_id,
@@ -262,7 +266,8 @@ mp_api_india <- function(d, commodity = NULL, state = NULL, signal = NULL) {
     signal = x$signal,
     direction = x$direction,
     confidence = x$confidence,
-    status = x$status
+    status = x$status,
+    weeks_since_data = x$weeks_since_data
   )
 }
 

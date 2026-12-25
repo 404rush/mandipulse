@@ -201,6 +201,13 @@ test_that("the all-India endpoints filter by commodity, state and signal", {
   expect_setequal(flagged$name, c("Kolar APMC", "Mulbagal APMC"))
   expect_equal(flagged$price_rs_kg[flagged$name == "Kolar APMC"], 9.3)
   expect_equal(nrow(mp_api_india(d, "tomato", signal = "watch")), 0)
+  expect_true("weeks_since_data" %in% names(all))
+  # A watch or alert from more than two weeks ago is not current.
+  d2 <- d
+  d2$india$weeks_since_data[d2$india$signal %in% c("watch", "alert")] <- 3L
+  expect_equal(nrow(mp_api_india(d2, signal = "flagged")), 0)
+  expect_equal(nrow(mp_api_india(d2, signal = "alert")), 0)
+  expect_equal(nrow(mp_api_india(d2)), nrow(d$india))   # no filter: everything listed
 
   e <- tryCatch(mp_api_india(d, state = "Atlantis"), mp_api_error = function(e) e)
   expect_equal(e$status, 404)

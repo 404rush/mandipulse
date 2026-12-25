@@ -87,6 +87,14 @@ mp_arrivals_daily <- function(panel, history = tibble::tibble()) {
 #'   a data entry error (rupees per kg typed as per quintal, an extra zero).
 #'   The first and last weeks are never blanked, so a real shock that is
 #'   still building is not deleted.
+#' * **Repeated prices** (off unless `max_repeat` is set): a week that
+#'   repeats the last reported price, once that price has been reported
+#'   `max_repeat` times in a row (weeks with no report do not break the run),
+#'   is marked `repeated`. Small markets often re-enter last week's price
+#'   when nothing was traded. The week is kept in the series, so the history
+#'   stays unbroken and the seasonal norm is still fitted on it, but
+#'   [mp_india_latest()] does not treat it as a current reading, nor as one
+#'   of the prices a credible norm must fall within.
 #' * **Short gaps** of up to `max_gap` weeks are filled by straight-line
 #'   interpolation on the log scale and marked `filled`. Longer gaps stay
 #'   missing.
@@ -97,15 +105,18 @@ mp_arrivals_daily <- function(panel, history = tibble::tibble()) {
 #' @param max_gap Longest gap, in weeks, to interpolate.
 #' @param implausible Ratio to the running median beyond which a week is
 #'   treated as an error.
-#' @return A tibble with `series_id`, `week`, `value`, `n_days`, `filled`
-#'   and `implausible`.
+#' @param max_repeat Identical reports in a row before further repeats are
+#'   marked `repeated` (`Inf`, the default, marks none).
+#' @return A tibble with `series_id`, `week`, `value`, `n_days`, `filled`,
+#'   `implausible` and `repeated`.
 #' @export
 mp_weekly_series <- function(daily, value = "modal_price", fun = stats::median,
-                             max_gap = 3, implausible = 6) {
+                             max_gap = 3, implausible = 6, max_repeat = Inf) {
   if (nrow(daily) == 0) {
     return(tibble::tibble(series_id = character(), week = as.Date(character()),
                           value = numeric(), n_days = integer(),
-                          filled = logical(), implausible = logical()))
+                          filled = logical(), implausible = logical(),
+                          repeated = logical()))
   }
   weekly <- daily |>
     dplyr::mutate(week = week_start(.data$date)) |>
@@ -120,6 +131,7 @@ mp_weekly_series <- function(daily, value = "modal_price", fun = stats::median,
 
     s$implausible <- flag_implausible(s$value, implausible)
     s$value[s$implausible] <- NA
+    s$repeated <- flag_repeats(s$value, max_repeat)
 
     filled <- fill_short_gaps(s$value, max_gap)
     s$filled <- is.na(s$value) & !is.na(filled)
@@ -127,7 +139,25 @@ mp_weekly_series <- function(daily, value = "modal_price", fun = stats::median,
     s
   })
   dplyr::bind_rows(parts) |>
-    dplyr::select("series_id", "week", "value", "n_days", "filled", "implausible")
+    dplyr::select("series_id", "week", "value", "n_days", "filled", "implausible", "repeated")
+}
+
+# TRUE for each reported week that repeats the last reported value, once
+# that value has been reported more than `max_repeat` times in a row. Weeks
+# with no report (NA) are skipped, not counted as a break.
+flag_repeats <- function(x, max_repeat) {
+  out <- rep(FALSE, length(x))
+  if (is.infinite(max_repeat) && max_repeat > 0) return(out)
+  if (is.na(max_repeat) || max_repeat < 1) stop("max_repeat must be at least 1.", call. = FALSE)
+  last <- NA_real_
+  run <- 0L
+  for (i in seq_along(x)) {
+    if (is.na(x[i])) next
+    run <- if (!is.na(last) && x[i] == last) run + 1L else 1L
+    last <- x[i]
+    out[i] <- run > max_repeat
+  }
+  out
 }
 
 week_start <- function(date) {

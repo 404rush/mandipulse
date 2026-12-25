@@ -2,8 +2,11 @@
 #'
 #' Checks marked `error` stop the pipeline in [mp_assert_valid()]. Checks
 #' marked `warn` are recorded but let the run continue, because Agmarknet
-#' data has known quirks (missing modal prices, min/max swapped) that should
-#' be counted, not hidden.
+#' data has known quirks (missing modal prices, min/max swapped, a record
+#' with no market or date, a date in the future) that should be counted, not
+#' hidden. Records with a missing key or a future date are then dropped by
+#' [mp_drop_invalid()], so one bad record cannot throw away the whole day's
+#' feed.
 #'
 #' @param prices Output of [mp_clean_prices()].
 #' @param today Reference date for the future-date check.
@@ -20,9 +23,9 @@ mp_validate_prices <- function(prices, today = Sys.Date()) {
   checks <- tibble::tribble(
     ~check,              ~severity, ~n_fail,
     "has_rows",          "error",   as.integer(nrow(prices) == 0),
-    "no_missing_keys",   "error",   sum(key_na),
+    "no_missing_keys",   "warn",    sum(key_na),
     "unique_keys",       "error",   sum(dup),
-    "no_future_dates",   "error",   sum(prices$arrival_date > today + 1, na.rm = TRUE),
+    "no_future_dates",   "warn",    sum(prices$arrival_date > today + 1, na.rm = TRUE),
     "modal_price_known", "warn",    sum(is.na(prices$modal_price)),
     "prices_positive",   "warn",    sum(price_vals <= 0, na.rm = TRUE),
     "price_order",       "warn",    sum(!prices$price_order_ok, na.rm = TRUE)
@@ -79,4 +82,22 @@ mp_assert_valid <- function(checks) {
     )
   }
   invisible(TRUE)
+}
+
+#' Drop records that cannot be stored
+#'
+#' A record with no state, market, commodity or date cannot be matched to
+#' a market or a day, and one dated after tomorrow cannot be real.
+#' [mp_validate_prices()] counts them (`no_missing_keys`,
+#' `no_future_dates`); this drops them so the rest of the day's records are
+#' saved.
+#'
+#' @param prices Output of [mp_clean_prices()].
+#' @param today Reference date for the future-date check.
+#' @return `prices` without those records.
+#' @export
+mp_drop_invalid <- function(prices, today = Sys.Date()) {
+  keep <- stats::complete.cases(prices[c("state", "market", "commodity", "arrival_date")]) &
+    !(prices$arrival_date > today + 1)
+  prices[keep %in% TRUE, ]
 }

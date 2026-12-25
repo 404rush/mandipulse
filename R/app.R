@@ -354,7 +354,7 @@ mp_app_server <- function(source = mp_data_source(), ttl = 3600) {
       x <- india()
       ok <- sum(x$status %in% "ok")
       shiny::p(class = "mp-muted mt-2",
-               sprintf("%d markets reported %s in the last four weeks. %d have the two years",
+               sprintf("%d markets reported a new %s price in the last five weeks. %d have the two years",
                        nrow(x), tolower(india_crop()), ok),
                "of history needed for a seasonal norm. Every market reporting to Agmarknet",
                "is included, not just the panel.")

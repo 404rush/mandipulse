@@ -59,7 +59,9 @@ list(
   # All India: every market with enough history, not just the panel.
   # Two years is the minimum for a seasonal norm here (the panel uses three).
   tar_target(india, mp_india_daily(live_prices)),
-  tar_target(india_weekly, mp_weekly_series(india$daily, "modal_price")),
+  # Small markets often re-enter the same price week after week; after three
+  # identical weeks, further repeats count as not reported.
+  tar_target(india_weekly, mp_weekly_series(india$daily, "modal_price", max_repeat = 3)),
   tar_target(india_shocks, mp_detect_shocks(india_weekly, min_weeks = 104)),
   tar_target(india_latest, mp_india_latest(india_shocks, india$info)),
   tar_target(india_states, mp_india_states(india_latest)),
@@ -101,6 +103,8 @@ list(
   }, cue = tar_cue("always")),
 
   tar_target(coverage, mp_panel_coverage(panel, live_prices, history_prices)),
+  # What was left out, and why: impossible prices and repeated prices.
+  tar_target(data_quality, mp_data_quality(live_prices, india_weekly, india$info)),
 
   tar_target(
     analysis_files,
@@ -128,7 +132,8 @@ list(
       alert_record = alert_record,
       live_accuracy = live_accuracy,
       forecasts = forecasts,
-      coverage = coverage
+      coverage = coverage,
+      data_quality = data_quality
     ), dir = "data/analysis"),
     format = "file"
   )

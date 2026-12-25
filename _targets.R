@@ -24,7 +24,7 @@ list(
   tar_target(valid_prices, {
     checks_log
     mp_assert_valid(checks)
-    prices
+    mp_drop_invalid(prices)
   }),
 
   tar_target(

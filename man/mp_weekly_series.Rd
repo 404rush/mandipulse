@@ -9,7 +9,8 @@ mp_weekly_series(
   value = "modal_price",
   fun = stats::median,
   max_gap = 3,
-  implausible = 6
+  implausible = 6,
+  max_repeat = Inf
 )
 }
 \arguments{
@@ -23,10 +24,13 @@ mp_weekly_series(
 
 \item{implausible}{Ratio to the running median beyond which a week is
 treated as an error.}
+
+\item{max_repeat}{Identical reports in a row before further repeats are
+marked \code{repeated} (\code{Inf}, the default, marks none).}
 }
 \value{
-A tibble with \code{series_id}, \code{week}, \code{value}, \code{n_days}, \code{filled}
-and \code{implausible}.
+A tibble with \code{series_id}, \code{week}, \code{value}, \code{n_days}, \code{filled},
+\code{implausible} and \code{repeated}.
 }
 \description{
 Weeks start on Monday. Each week's value is the median (or \code{fun}) of the
@@ -39,6 +43,14 @@ times above or below the centred 9-week running median is almost always
 a data entry error (rupees per kg typed as per quintal, an extra zero).
 The first and last weeks are never blanked, so a real shock that is
 still building is not deleted.
+\item \strong{Repeated prices} (off unless \code{max_repeat} is set): a week that
+repeats the last reported price, once that price has been reported
+\code{max_repeat} times in a row (weeks with no report do not break the run),
+is marked \code{repeated}. Small markets often re-enter last week's price
+when nothing was traded. The week is kept in the series, so the history
+stays unbroken and the seasonal norm is still fitted on it, but
+\code{\link[=mp_india_latest]{mp_india_latest()}} does not treat it as a current reading, nor as one
+of the prices a credible norm must fall within.
 \item \strong{Short gaps} of up to \code{max_gap} weeks are filled by straight-line
 interpolation on the log scale and marked \code{filled}. Longer gaps stay
 missing.

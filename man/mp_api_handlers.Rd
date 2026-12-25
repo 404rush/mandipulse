@@ -43,7 +43,8 @@ mp_api_india_states(d, commodity = NULL)
 \item{state}{Optional state name (any case).}
 
 \item{signal}{Optional signal: \code{alert}, \code{watch}, \code{normal} or \code{flagged}
-(watch or alert).}
+(watch or alert). \code{alert}, \code{watch} and \code{flagged} return only current
+readings (from the last two weeks), as the dashboard does.}
 }
 \value{
 A data frame or list.

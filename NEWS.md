@@ -1,6 +1,77 @@
 Changelog: all notable changes to Mandi Pulse, newest first. Dates are IST.
 Versions follow the `Version` field in `DESCRIPTION`.
 
+# mandipulse 1.4.0 (25 December 2026)
+
+Data quality and a bug audit before a wider launch. Small markets often
+enter last week's price again when nothing new was recorded; one potato
+market showed exactly Rs 200 per quintal for weeks. An outside audit of
+the whole package then found eight more defects, fixed here.
+
+## Changed results
+
+* All-India screen, data of 24 December 2026: 2,947 markets listed (was
+  3,126), 161 flagged this week (was 178), 59 on alert (was 68). The 21
+  flags dropped are all markets whose latest "price" only repeated earlier
+  weeks; 4 flags are new, markets whose last real price (one or two weeks
+  old) is far from normal.
+  The 13 panel markets, their forecasts and every score in the README are
+  unchanged.
+
+## New
+
+* `mp_weekly_series(max_repeat =)`: a week that repeats the last reported
+  price, once that price has been reported `max_repeat` times in a row, is
+  marked in a new `repeated` column. Weeks with no report do not break the
+  run. The week stays in the series, so the history stays unbroken. Off by
+  default; the all-India screen uses 3 (8.6% of its reported market-weeks).
+* `mp_india_latest()` ignores repeated weeks as current readings, and
+  leaves them out of the check that a market's norm falls within the
+  prices it has really reported. The seasonal norm itself is still fitted
+  on them, so the history stays unbroken.
+* `mp_data_quality()` and `data/analysis/data_quality.csv`: every market
+  with records or weeks left out in the last year, by rule
+  (`impossible_price`, `repeated_price`), with counts, dates and the typical
+  dropped price (planned in 1.3.0).
+* The bulletin's All India section says how many markets were left out and
+  links to the list.
+* `mp_drop_invalid()` (see Fixes).
+* README: a Research section linking to
+  [MandiPulse Research](https://github.com/404rush/mandipulse-research),
+  which uses 1.3.0 as a fixed input.
+
+## Fixes
+
+* **One bad record no longer loses a day of data.** A record with no
+  market, state or date, or one dated after tomorrow, stopped the daily
+  run, so none of that day's records were saved, and the API only serves
+  recent days. Such records are now counted (`no_missing_keys`,
+  `no_future_dates`, now warnings) and dropped by `mp_drop_invalid()`.
+* **The checks log of a failed daily run is now committed**, as the
+  pipeline intended (the commit step runs `if: always()`).
+* **Scheduled data runs could cancel each other.** GitHub keeps one pending
+  run per concurrency group, and all four data workflows shared one, so a
+  newly queued workflow could silently cancel another's pending run. Each
+  workflow now has its own group (they write different folders), and every
+  push retries up to five times with a rebase.
+* **API: `/india?signal=flagged` (and `watch`, `alert`) listed signals up to
+  four weeks old,** 137 markets against 117 on the dashboard. It now
+  returns only current readings (the last two weeks), as the dashboard and
+  bulletin do, and every row has `weeks_since_data`.
+* **Bulletin: market, district and state names from the data source are
+  escaped** before they go into the page, so a name can never add HTML,
+  links or scripts.
+* Telegram plain-text fallback now decodes `&quot;` and `&#39;`.
+* Dashboard All India note said "in the last four weeks" for a filter that
+  keeps five; it now says five, and "a new price".
+
+## Tests
+
+* About 710 checks (was 675). New: repeated prices (runs, gaps that do not break
+  a run, invalid `max_repeat`, unbroken history), repeated weeks not counted
+  as current, the data-quality table, the stale-signal API filter, dropping
+  records with missing keys or future dates.
+
 # mandipulse 1.3.0 (25 December 2026)
 
 Launch polish. A walk through everything a visitor sees found impossible

@@ -33,6 +33,7 @@ an interactive Shiny dashboard and a REST API, packaged in one Docker image.
 | 5 | All-India coverage, history from data.gov.in, arrivals as an early warning, out-of-sample validation and benchmark models | Done (1.1.0) |
 | 6 | Honest scoring: real-time alert history, strict leakage test, significance tests, permanent forecast log, Telegram alerts | Done (1.2.0; alerts hardened in 1.2.1) |
 | 7 | Launch polish: impossible prices filtered, stale readings and arrivals hidden, tidier names and text, phone layout, Docker version tags | Done (1.3.0) |
+| 8 | Data quality: repeated prices left out of the all-India screen, a public list of every dropped record | Done (1.4.0) |
 
 Every change is listed in [NEWS.md](NEWS.md), the changelog.
 
@@ -110,9 +111,10 @@ rupees per kg. A record more than 10 times above or below the national
 median for that crop on that day is dropped (about 0.3% of records). Real
 extremes stay well inside this: during the 2023 tomato crisis, 99.9% of
 tomato records were within 2.6 times the national median for their day.
-The dropped records are kept as the `"implausible"` attribute of
-`mp_combine_prices()` but not yet saved; keeping them with their rule is
-planned for 1.4.
+Every dropped record is listed, by market and crop, in
+`data/analysis/data_quality.csv` (rule `impossible_price`), with how many
+records, the first and last date and the typical dropped price. Markets
+with a drop in the last year are listed.
 
 ### Shock detection
 
@@ -360,6 +362,22 @@ Each series gets the same shock detection as the panel, with two years of
 history as the minimum (the panel uses three). The bulletin, dashboard and
 API summarise the results by state.
 
+Small markets often enter last week's price again when nothing new was
+recorded: one potato market showed exactly Rs 200 per quintal (Rs 2 per
+kg) for weeks. In the all-India screen, a week that repeats the last
+reported price, once that price has been reported three times in a row, is
+marked `repeated` (`mp_weekly_series(..., max_repeat = 3)`). It stays in the
+history, so the seasonal norm still has an unbroken series (and is still
+fitted on it), but it does not count as a current reading, nor as one of
+the prices a credible norm must fall within. On the
+data of 24 December 2026 this marked 8.6% of reported market-weeks and
+took the markets flagged this week from 178 to 161: 21 flags dropped, all
+markets whose latest "price" only repeated earlier weeks, and 4 new ones,
+markets whose last real price is far from normal. Marked weeks are listed
+in `data_quality.csv` (rule `repeated_price`). The 13 panel markets are not
+filtered: they rarely repeat a price (5 runs of six weeks or more in 20
+years), and their forecasts and scores stay as published.
+
 ### Live record
 
 A backtest can always be rerun with hindsight; a record written at the
@@ -450,7 +468,7 @@ With Docker (the image is built, smoke-tested and published by the
 
 ```sh
 docker run -p 3838:3838 ghcr.io/404rush/mandipulse        # dashboard: http://localhost:3838
-# pin a release instead of the latest build: ghcr.io/404rush/mandipulse:1.3.0
+# pin a release instead of the latest build: ghcr.io/404rush/mandipulse:1.4.0
 docker run -p 8000:8000 ghcr.io/404rush/mandipulse api    # API: http://localhost:8000/__docs__/
 docker compose up                                         # both
 ```
@@ -586,6 +604,13 @@ data/log/           permanent log of forecasts and alerts, and the alerts
                     build and publish, dashboard deploy
 NEWS.md             changelog
 ```
+
+## Research
+
+[MandiPulse Research](https://github.com/404rush/mandipulse-research)
+studies whether forecast ranges like these keep their coverage during price
+crises. It uses MandiPulse 1.3.0 (git tag `v1.3.0`) as a fixed, citable
+input, with a pre-registered protocol.
 
 ## Data and credits
 

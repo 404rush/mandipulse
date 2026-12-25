@@ -100,7 +100,7 @@ test_that("the All India page lists flagged markets and filters by state", {
     expect_match(html, "Kolar APMC")
     expect_match(html, "Mulbagal APMC")
     expect_match(output$india_states, "Karnataka")
-    expect_match(output$india_note$html, "2 markets reported tomato")
+    expect_match(output$india_note$html, "2 markets reported a new tomato price in the last five weeks")
 
     session$setInputs(india_commodity = "Onion", india_state = "Maharashtra")
     html <- output$india_markets

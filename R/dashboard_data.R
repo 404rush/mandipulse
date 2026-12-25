@@ -103,7 +103,7 @@ mp_load_dashboard <- function(source = mp_data_source(), ttl = 3600, retry = 60)
 # them. Used to give a table that failed to load its usual shape.
 .dash_tables <- list(
   latest_prices = c("series_id", "commodity", "role", "market", "week", "value", "n_days",
-                    "filled", "implausible", "norm_value", "lower", "upper", "pct_vs_norm",
+                    "filled", "implausible", "repeated", "norm_value", "lower", "upper", "pct_vs_norm",
                     "z", "signal", "direction", "run_weeks", "confidence",
                     "baseline_age_weeks", "sigma", "status", "weeks_since_data", "as_of"),
   recent_prices = c("series_id", "week", "value", "norm_value", "lower", "upper",

@@ -18,6 +18,9 @@ and \code{ok}.
 \description{
 Checks marked \code{error} stop the pipeline in \code{\link[=mp_assert_valid]{mp_assert_valid()}}. Checks
 marked \code{warn} are recorded but let the run continue, because Agmarknet
-data has known quirks (missing modal prices, min/max swapped) that should
-be counted, not hidden.
+data has known quirks (missing modal prices, min/max swapped, a record
+with no market or date, a date in the future) that should be counted, not
+hidden. Records with a missing key or a future date are then dropped by
+\code{\link[=mp_drop_invalid]{mp_drop_invalid()}}, so one bad record cannot throw away the whole day's
+feed.
 }
