@@ -36,9 +36,6 @@ the whole package then found eight more defects, fixed here.
 * The bulletin's All India section says how many markets were left out and
   links to the list.
 * `mp_drop_invalid()` (see Fixes).
-* README: a Research section linking to
-  [MandiPulse Research](https://github.com/404rush/mandipulse-research),
-  which uses 1.3.0 as a fixed input.
 
 ## Fixes
 
