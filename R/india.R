@@ -116,19 +116,21 @@ mp_india_daily <- function(prices, commodities = mp_watchlist(), max_link_gap = 
 #'   weeks (before the latest week anywhere) are left out.
 #' @return One row per current market and commodity, most unusual first.
 #'   A market whose norm lies outside every price it has reported gets
-#'   status `"unreliable_norm"` and no signal.
+#'   status `"unreliable_norm"` and no signal. `norm_source` says whether
+#'   the market's seasonal norm is its own or pooled from other markets
+#'   ([mp_pooled_profiles()]).
 #' @export
 mp_india_latest <- function(shocks, info, max_age = 4) {
   cols <- c("series_id", "commodity", "state", "district", "market", "week", "value",
             "norm_value", "pct_vs_norm", "z", "signal", "direction", "confidence",
-            "status", "weeks_since_data")
+            "status", "norm_source", "weeks_since_data")
   if (nrow(shocks) == 0) {
     return(tibble::tibble(
       series_id = character(), commodity = character(), state = character(),
       district = character(), market = character(), week = as.Date(character()),
       value = numeric(), norm_value = numeric(), pct_vs_norm = numeric(), z = numeric(),
       signal = character(), direction = character(), confidence = character(),
-      status = character(), weeks_since_data = integer()
+      status = character(), norm_source = character(), weeks_since_data = integer()
     ))
   }
   as_of <- max(shocks$week)
@@ -140,6 +142,7 @@ mp_india_latest <- function(shocks, info, max_age = 4) {
     dplyr::slice_max(.data$week, n = 1, with_ties = FALSE) |>
     dplyr::ungroup()
   latest$weeks_since_data <- as.integer(as_of - latest$week) %/% 7L
+  if (!"norm_source" %in% names(latest)) latest$norm_source <- NA_character_
   latest <- latest[latest$weeks_since_data <= max_age, ]
   # With two or three years of history the seasonal pattern is noisy, and a
   # norm can land outside every price the market has reported. Such a norm

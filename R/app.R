@@ -112,7 +112,15 @@ mp_app_ui <- function() {
                  "deviations from normal and on alert at 2.25, both also needing a 15% gap."),
         shiny::p("Spillovers come from Granger tests on weekly price changes since 2008.",
                  "Forecasts average 'no change' with a model that expects prices to drift back",
-                 "toward normal and follows the market that usually leads this one."),
+                 "toward normal and follows the market that usually leads this one. One week",
+                 "ahead the forecast is, in effect, 'no change'; its value is at 2 to 4 weeks."),
+        shiny::p("Markets outside the panel with only a year or two of reports borrow the",
+                 "seasonal pattern of long-history markets of the same crop in their state",
+                 "('borrowed' norm). Their readings are always low confidence."),
+        shiny::p(shiny::strong("Wholesale, not farm-gate."), "These are modal wholesale prices",
+                 "at each mandi. A farmer gets less, after transport, commission, market fees",
+                 "and grading; MandiPulse does not estimate those costs. Arrival volumes come",
+                 "only from CEDA's archive, so they lag months behind prices."),
         shiny::p(shiny::a("Weekly bulletin", href = "https://404rush.github.io/mandipulse/",
                           target = "_blank"), " | ",
                  shiny::a("Alerts on Telegram", href = "https://t.me/mandipulseupdates",
@@ -398,6 +406,9 @@ mp_app_server <- function(source = mp_data_source(), ttl = 3600) {
         `Normal` = rs(x$norm_value),
         `vs normal` = pct(x$pct_vs_norm),
         Signal = ifelse(is.na(x$signal), "", x$signal),
+        Norm = if ("norm_source" %in% names(x)) {
+          ifelse(x$norm_source %in% "pooled", "borrowed", "own")
+        } else rep("own", nrow(x)),
         check.names = FALSE
       )
     })

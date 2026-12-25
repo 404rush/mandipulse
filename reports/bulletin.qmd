@@ -41,12 +41,17 @@ ripple <- read_csv("ripple_watch")
 acc <- read_csv("forecast_accuracy")
 fc <- read_csv("forecasts", c("origin", "target_week"))
 india <- read_csv("india_latest", "week")
+if (!"norm_source" %in% names(india)) india$norm_source <- rep(NA_character_, nrow(india))
 india_states <- read_csv("india_states")
 arrival_check <- read_csv("arrival_check")
 thresholds <- read_csv("event_thresholds")
 breakdown <- read_csv("forecast_breakdown")
 alert_record <- read_csv("alert_record")
 live_acc <- read_csv("live_accuracy")
+rain <- read_csv("rain_watch", "week")
+rain_exp <- read_csv("rain_experiment")
+health_file <- "../data/health/status.csv"
+health <- if (file.exists(health_file)) utils::read.csv(health_file, stringsAsFactors = FALSE) else data.frame()
 loo <- read_csv("event_leave_one_out")
 quality <- read_csv("data_quality", c("first", "last"))
 
@@ -99,6 +104,11 @@ A market is on **watch** when its price is at least 1.5 robust standard
 deviations and 15% away from what is normal for that market at this time of
 year, and on **alert** at 2.25. How this works, and how often it caught past
 crises, is explained at the end.
+
+These are wholesale modal prices at each mandi. A farmer gets less, after
+transport, commission, market fees and grading, and MandiPulse does not
+estimate those costs.
+`r if (nrow(health) == 0) "" else if (all(health$ok)) paste0("Automatic data checks passed on ", fmt_date(as.Date(health$checked_on[1])), ".") else paste0("Automatic data checks on ", fmt_date(as.Date(health$checked_on[1])), " found a problem: ", paste(safe(health$detail[!health$ok]), collapse = "; "), ".")`
 :::
 
 Get a message when a market goes on alert:
@@ -204,6 +214,7 @@ if (nrow(india) == 0) {
       Crop = cm,
       `Markets reporting` = nrow(x),
       `With a seasonal norm` = nrow(ok),
+      `Norm borrowed` = sum(ok$norm_source %in% "pooled"),
       `Alerts (up / down)` = paste(sum(ok$signal %in% "alert" & ok$z > 0),
                                    sum(ok$signal %in% "alert" & ok$z < 0), sep = " / "),
       `Watches (up / down)` = paste(sum(ok$signal %in% "watch" & ok$z > 0),
@@ -212,8 +223,11 @@ if (nrow(india) == 0) {
       check.names = FALSE
     )
   }))
-  print(knitr::kable(per_crop, align = "lrrccr"))
-  cat("\n")
+  print(knitr::kable(per_crop, align = "lrrrccr"))
+  cat("\nMost markets outside the panel have only a year or two of reports, too few for",
+      "their own seasonal pattern. Those with at least about a year borrow the pattern of",
+      "markets of the same crop in their state that have three years or more (\"norm",
+      "borrowed\"); they are always low confidence and never sent as Telegram alerts.\n")
   if (nrow(quality) > 0) {
     reps <- quality[quality$rule == "repeated_price", ]
     # Markets whose latest repeated week is the newest week in the file.
@@ -243,8 +257,9 @@ if (nrow(india) == 0) {
     print(knitr::kable(data.frame(
       Crop = top$commodity, Market = safe(top$market), District = safe(top$district), State = safe(top$state),
       `Price (per kg)` = rs_kg(top$value), Normal = rs_kg(top$norm_value),
-      `vs normal` = pct(top$pct_vs_norm), check.names = FALSE
-    ), align = "llllrrr"))
+      `vs normal` = pct(top$pct_vs_norm),
+      Norm = ifelse(top$norm_source %in% "pooled", "borrowed", "own"), check.names = FALSE
+    ), align = "llllrrrl"))
   }
 }
 ```
@@ -273,7 +288,9 @@ if (nrow(fc) == 0) {
   )
   tab <- tab[order(tab$Commodity, tab$Market), ]
   print(knitr::kable(tab, row.names = FALSE, align = "llrrr"))
-  cat("\nBrackets show the 80% range: in backtests, the outcome fell inside it about 8 times in 10.\n")
+  cat("\nBrackets show the 80% range: in backtests, the outcome fell inside it about 8 times in 10.",
+      "One week ahead the forecast is, in effect, \"no change\": in backtests it was no",
+      "better than last week's price. Its value is at 2 to 4 weeks.\n")
   fb <- unique(fc$note[nzchar(fc$note)])
   if (length(fb) > 0) {
     cat("\nThe standard forecast model needs at least 13 reported weeks in the past year. Where",
@@ -393,6 +410,36 @@ if (nrow(al) == 1 && !is.na(al$lift)) {
     "is current.\n"),
     round(100 * al$spike_after_shortfall), round(100 * al$spike_base_rate), al$lift,
     format(al$median_lead_weeks)))
+}
+```
+
+## Rain at the producing hubs
+
+```{r rain, results = "asis"}
+if (nrow(rain) == 0) {
+  cat("No rainfall data yet. It starts with the first run of the `rain-update` workflow",
+      "(NASA POWER, weekly).\n")
+} else {
+  cat("Rain over the last four weeks at each producing hub, against the same weeks of",
+      "1991-2020 (NASA POWER). Heavy rain at harvest and a weak monsoon have both preceded",
+      "past price spikes. This is context, not an alert.\n\n")
+  print(knitr::kable(data.frame(
+    Hub = safe(rain$place), State = safe(rain$state),
+    `Four weeks to` = fmt_date(rain$week + 6),
+    `Rain (mm)` = sprintf("%.0f", rain$rain_4w),
+    `Normal (mm)` = ifelse(is.na(rain$normal_4w), "", sprintf("%.0f", rain$normal_4w)),
+    `Wetter than` = ifelse(is.na(rain$percentile), "", sprintf("%.0f%% of years", 100 * rain$percentile)),
+    Note = ifelse(is.na(rain$flag), "", ifelse(rain$flag == "heavy", "unusually wet", "unusually dry")),
+    check.names = FALSE
+  ), align = "llrrrrl"))
+  if (nrow(rain_exp) > 0) {
+    best <- rain_exp[which.max(rain_exp$skill), ]
+    cat("\n**Does rain improve the forecasts?** Adding recent rain anomalies to the blend,",
+        "fitted on 2012-2018 and checked on 2019 onwards, changed the typical error by",
+        sprintf("%+.1f%% at best (%s, %d weeks ahead, Diebold-Mariano p = %.2f).",
+                -100 * best$skill, best$crop, best$h, best$dm_p),
+        "The published forecasts do not use rain unless the gain is clear across crops.\n")
+  }
 }
 ```
 

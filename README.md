@@ -34,8 +34,10 @@ an interactive Shiny dashboard and a REST API, packaged in one Docker image.
 | 6 | Honest scoring: real-time alert history, strict leakage test, significance tests, permanent forecast log, Telegram alerts | Done (1.2.0; alerts hardened in 1.2.1) |
 | 7 | Launch polish: impossible prices filtered, stale readings and arrivals hidden, tidier names and text, phone layout, Docker version tags | Done (1.3.0) |
 | 8 | Data quality: repeated prices left out of the all-India screen, a public list of every dropped record | Done (1.4.0) |
+| 9 | Closing known gaps: borrowed seasonal norms for short-history markets, daily health check, a reproduction workflow, rainfall at the producing hubs, a clear wholesale-only scope | Done (1.5.0) |
 
-Every change is listed in [NEWS.md](NEWS.md), the changelog.
+Every change is listed in [NEWS.md](NEWS.md), the changelog. Ideas accepted for later
+versions, and the ones turned down, are in [ROADMAP.md](ROADMAP.md).
 
 ## How it works
 
@@ -349,6 +351,33 @@ a useful extra warning, strongest for potato, but most shortfalls are not
 followed by a spike. data.gov.in does not publish
 arrivals, so live use needs CEDA's archive to be current.
 
+### Rain at the producing hubs
+
+Heavy rain at harvest and a weak monsoon have both come before past price
+spikes (the Economic Survey 2021-22 links the late-2020 onion spike to
+heavy September rain in Karnataka and Maharashtra). The `rain-update`
+workflow fetches daily rainfall at the eight producing hubs of the panel
+(`inst/extdata/rain_points.csv`) from NASA POWER, which is free and needs
+no key, every Sunday night, and stores weekly totals in
+`data/rain/weekly.csv`. `mp_rain_anomaly()` compares each hub's last four
+weeks with the same weeks of 1991-2020, using only years before the week
+in question; the bulletin lists each hub's rain against normal and marks
+unusually wet or dry spells. This is context next to the price signals,
+not an alert.
+
+Rain does not enter the forecasts. `mp_rain_experiment()` tests whether it
+should: it fits a rain correction to the blend's errors on origins up to
+2018 (rain anomalies over the last 4 and 12 weeks, ending the week before
+the origin; a city market uses the mean over its crop's producing hubs)
+and scores it on 2019 onwards against the plain blend, with a
+Diebold-Mariano test. The result is written to
+`data/analysis/rain_experiment.csv` after the first rain update, and the
+published forecast will only change if the gain is clear across crops.
+
+A point near a market town stands for its growing area only roughly, and
+city markets such as Azadpur draw from several states, so only producing
+hubs have their own rainfall.
+
 ### All India
 
 The panel is the core; around it, `mp_india_daily()` turns every saved
@@ -378,6 +407,44 @@ in `data_quality.csv` (rule `repeated_price`). The 13 panel markets are not
 filtered: they rarely repeat a price (5 runs of six weeks or more in 20
 years), and their forecasts and scores stay as published.
 
+**Short histories.** The data.gov.in history starts in January 2022, so most
+markets outside the panel have too little of it for their own seasonal
+pattern: on the data of 25 December 2026, half of the 9,029 market and crop
+pairs had fewer than 52 reported weeks, and 1,476 of the 2,955 listed
+markets had no signal at all. `mp_pooled_profiles()` gives such a market a
+borrowed pattern: the week-by-week median of the patterns of markets of the
+same crop in the same state with at least three years of reports (or of
+the crop nationally, where a state has fewer than three). The market keeps
+its own level, and its spread is never narrower than the typical spread of
+the markets it borrows from, because a spread fitted on a year of data is
+too narrow. Its readings are marked `norm_source = "pooled"`, always have
+low confidence, and are never sent as Telegram alerts.
+
+Checked on 244 markets with three years or more, each cut to its last 80
+weeks and given a pattern borrowed from the other markets:
+
+| Norm for the cut series | Signal matches the full history | Flags the full history also raises | Normal weeks wrongly flagged | Weeks on alert |
+|---|---|---|---|---|
+| Borrowed pattern and spread floor (used) | 83% | 48% | 6.9% | 1.9% |
+| Borrowed pattern, own spread | 73% | 61% | 19.1% | 9.8% |
+| No seasonal pattern | 68% | 28% | 21.3% | 9.0% |
+
+The full history put 5.1% of these weeks on alert, so the borrowed norm is
+cautious: it misses about half the flags but rarely raises a false one.
+With it, 2,289 of the 2,955 markets have a signal (830 on a borrowed norm,
+12 of those on alert). Markets with their own pattern are unchanged.
+
+### What MandiPulse does not cover
+
+MandiPulse forecasts the modal **wholesale** price at a named mandi. A
+farmer's realised price is lower: transport, commission, market fees,
+grading and weight loss come off it, and differ by state, crop and season.
+An RBI working paper puts the farmers' share of the consumer rupee at about
+33% for tomato, 36% for onion and 37% for potato (Roy et al., RBI Working
+Paper 08/2024); MandiPulse has no data to estimate the share of the
+wholesale price. It can show the direction and timing of wholesale moves,
+not what a farmer will net or whether holding stock pays.
+
 ### Live record
 
 A backtest can always be rerun with hindsight; a record written at the
@@ -388,6 +455,30 @@ changed, and git history shows every addition. `mp_score_log()` scores each
 logged forecast once its target week has a real price, against "no change",
 and the bulletin's *Live record* section shows the result. The log started
 in December 2026, so it will take months to say much.
+
+### Running and reproducing
+
+**Health check.** Every evening the `health` workflow checks that the daily
+fetch, the history backfill, the weekly analysis and the live log are
+fresh, and that the bulletin answers (the dashboard only on Mondays,
+because opening it uses free-plan hours). It saves the result to
+`data/health/` and, if anything fails, opens a GitHub issue labelled
+`health` (or comments on the open one), which GitHub emails to the owner.
+The bulletin shows the latest result. `mp_health_check()` does the checks.
+
+**Reproduction.** Every month the `reproduce` workflow checks out the
+commit that last wrote `data/analysis/forecast_accuracy.csv`, rebuilds the
+backtest accuracy and the crisis check on a fresh machine with
+`scripts/reproduce.R`, and fails if any number differs by more than
+rounding. A first run on commit `f2f78e1` (25 December 2026), on a
+different machine from the one that made the numbers, matched all 190
+values. Anyone can do the same with no API key:
+
+```sh
+git clone https://github.com/404rush/mandipulse && cd mandipulse
+R -e 'install.packages(c("remotes", "nanoparquet")); remotes::install_local()'
+Rscript scripts/reproduce.R
+```
 
 ### Alerts on Telegram
 
@@ -527,6 +618,10 @@ containers and sets `PORT`.
    starts with `-`; a public channel can also be given as `@name`. If the
    bot is in a group that later becomes a supergroup, the Actions log shows
    the new ID to put in the secret.
+9. **Rain, health and reproduction (automatic, no keys).** `rain-update`
+   runs every Sunday night, `health` every evening and `reproduce` every
+   month. To start the rain record straight away, run **Actions >
+   rain-update > Run workflow** once.
 
 Locally, copy `.Renviron.example` to `.Renviron`, fill in the keys and
 restart R:
@@ -538,6 +633,9 @@ Rscript scripts/ceda_backfill.R                                 # CEDA history
 OGD_BUDGET_MINUTES=300 Rscript scripts/ogd_backfill.R           # all-market history
 R -e 'Sys.setenv(TAR_PROJECT = "weekly"); targets::tar_make()'  # analysis (also appends to data/log/)
 Rscript scripts/notify_telegram.R                               # new alerts to Telegram
+Rscript scripts/rain_update.R                                   # rainfall at the hubs
+Rscript scripts/health_check.R                                  # health check
+Rscript scripts/reproduce.R                                     # rebuild headline numbers
 cd reports && quarto render bulletin.qmd                        # bulletin
 ```
 
@@ -564,7 +662,11 @@ weeks later, and two checks that forecasts never use data from after their
 origin, one of them rebuilding everything from daily data with the future
 deleted. The permanent log is tested to only ever grow. The Telegram
 sender is tested against a mocked Telegram for each case in the table
-above, including that its token never appears in an error. The API handlers are tested on trimmed copies of real output
+above, including that its token never appears in an error. NASA POWER is replaced the same way, with a saved response.
+The borrowed seasonal norms are tested on synthetic markets whose
+pattern is known, the health check on folders with fresh, stale and
+missing data, and the rain experiment on a backtest with a planted rain
+effect (found) and one without (no gain). The API handlers are tested on trimmed copies of real output
 tables, and one test starts the API as a real web server and calls it over
 HTTP. The dashboard's server logic is tested with `shiny::testServer()`.
 
@@ -576,7 +678,9 @@ R/                  package functions
   clean.R validate.R  cleaning and data checks
   panel.R             market panel and name-to-ID matching
   series.R            stitching sources into weekly series
-  shocks.R            seasonal norms, z-scores, signals
+  shocks.R            seasonal norms (own or borrowed), z-scores, signals
+  rain.R              rainfall at the producing hubs, rain experiment
+  health.R            health check of data and pages
   spillover.R         who leads whom, ripple watch
   forecast.R          forecast models and walk-forward backtest
   india.R             every market in India
@@ -588,7 +692,8 @@ R/                  package functions
 tests/testthat/     unit tests, fixtures and fake servers
 _targets.R          daily pipeline
 pipelines/weekly.R  weekly analysis pipeline
-scripts/            history downloads, Telegram alerts
+scripts/            history downloads, Telegram alerts, rain update,
+                    health check, reproduction
 reports/            Quarto bulletin
 inst/app/www/       dashboard assets
 Dockerfile docker/  container image and its entrypoint
@@ -599,9 +704,12 @@ data/manual/        Agmarknet CSV exports (optional)
 data/analysis/      weekly output tables
 data/log/           permanent log of forecasts and alerts, and the alerts
                     sent to Telegram (append only)
+data/rain/          weekly rainfall at the producing hubs
+data/health/        latest health check and its history
 .github/workflows/  checks, daily fetch, history backfill, CEDA refresh,
-                    weekly bulletin and alerts, Telegram test, Docker
-                    build and publish, dashboard deploy
+                    weekly bulletin and alerts, rain update, health check,
+                    reproduction, Telegram test, Docker build and
+                    publish, dashboard deploy
 NEWS.md             changelog
 ```
 

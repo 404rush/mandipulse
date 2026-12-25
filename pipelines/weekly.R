@@ -62,7 +62,11 @@ list(
   # Small markets often re-enter the same price week after week; after three
   # identical weeks, further repeats count as not reported.
   tar_target(india_weekly, mp_weekly_series(india$daily, "modal_price", max_repeat = 3)),
-  tar_target(india_shocks, mp_detect_shocks(india_weekly, min_weeks = 104)),
+  # Markets with under two years of history borrow a seasonal pattern from
+  # long-history markets of the same crop and state (or crop nationally).
+  tar_target(india_profiles, mp_pooled_profiles(india_weekly, india$info)),
+  tar_target(india_shocks, mp_detect_shocks(india_weekly, min_weeks = 104,
+                                            profiles = india_profiles)),
   tar_target(india_latest, mp_india_latest(india_shocks, india$info)),
   tar_target(india_states, mp_india_states(india_latest)),
 
@@ -89,6 +93,13 @@ list(
     mp_accuracy_breakdown(backtest[backtest$origin >= as.Date("2019-01-01"), ], panel)
   ),
   tar_target(forecasts, mp_forecast_latest(weekly_prices, panel)),
+
+  # Rain at the producing hubs (scripts/rain_update.R): the latest four
+  # weeks against normal, and whether rain would improve the forecasts.
+  # Both are empty until the first rain update.
+  tar_target(rain_weekly, mp_read_rain("data/rain"), cue = always),
+  tar_target(rain_watch, mp_rain_watch(rain_weekly)),
+  tar_target(rain_experiment, mp_rain_experiment(backtest, rain_weekly, panel)),
 
   # How often past alerts held, from the real-time history
   tar_target(alert_record, mp_alert_record(price_shocks_rt, panel)),
@@ -131,6 +142,8 @@ list(
       forecast_breakdown = forecast_breakdown,
       alert_record = alert_record,
       live_accuracy = live_accuracy,
+      rain_watch = rain_watch,
+      rain_experiment = rain_experiment,
       forecasts = forecasts,
       coverage = coverage,
       data_quality = data_quality

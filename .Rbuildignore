@@ -18,3 +18,4 @@
 ^docker$
 ^docker-compose\.yml$
 ^deploy$
+^ROADMAP\.md$

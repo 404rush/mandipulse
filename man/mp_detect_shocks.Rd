@@ -15,7 +15,8 @@ mp_detect_shocks(
   watch = 1.5,
   alert = 2.25,
   min_pct = 0.15,
-  realtime = FALSE
+  realtime = FALSE,
+  profiles = NULL
 )
 }
 \arguments{
@@ -45,11 +46,19 @@ fitted only on the years before it, and ignores gap-filled weeks (they
 are only known once the next real price arrives). Use it to score
 historical alerts honestly; markets need three years of history before
 their first scored year.}
+
+\item{profiles}{Optional fallback seasonal patterns, a named list by
+\code{series_id} (from \code{\link[=mp_pooled_profiles]{mp_pooled_profiles()}}). A series too short for its
+own pattern uses its fallback instead, with no drift; its readings are
+marked \code{norm_source = "pooled"} and always have "low" confidence.
+Ignored when \code{realtime = TRUE}, because pooled patterns are fitted on
+all the data and would leak hindsight into past years.}
 }
 \value{
 \code{weekly} with \code{norm_value}, \code{lower} and \code{upper} (the watch band),
 \code{pct_vs_norm}, \code{z}, \code{signal} (normal, watch or alert), \code{direction},
-\code{run_weeks}, \code{confidence}, \code{baseline_age_weeks}, \code{sigma} and \code{status}.
+\code{run_weeks}, \code{confidence}, \code{baseline_age_weeks}, \code{sigma}, \code{status} and
+\code{norm_source} (\code{"own"} or \code{"pooled"}).
 }
 \description{
 For each series and week:

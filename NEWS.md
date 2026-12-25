@@ -1,12 +1,82 @@
 Changelog: all notable changes to Mandi Pulse, newest first. Dates are IST.
 Versions follow the `Version` field in `DESCRIPTION`.
 
+# mandipulse 1.5.0 (26 December 2026)
+
+Fixes for known gaps: most all-India markets had too little history for a
+seasonal norm; the published numbers could not be rebuilt with one
+command; nothing gave a warning when a workflow or site failed; rainfall
+was not used; and MandiPulse never said plainly that it covers wholesale,
+not farm-gate, prices.
+
+## Changed results
+
+* All-India screen, data of 25 December 2026: 2,289 of 2,955 listed
+  markets have a signal (was 1,476). 830 use a borrowed seasonal norm
+  (see below), 12 of them on alert. Every market with its own norm is
+  unchanged, and so are the 13 panel markets, their forecasts and every
+  score in the README.
+
+## New
+
+* `mp_pooled_profiles()`: a market too short for its own seasonal pattern
+  borrows one, the week-by-week median of the patterns of markets of the
+  same crop in its state with three years of reports or more (the crop's
+  national pattern where a state has fewer than three). Its spread is at
+  least the typical spread of those markets. `mp_detect_shocks(profiles =)`
+  uses it; readings are marked `norm_source = "pooled"`, always low
+  confidence, and never sent to Telegram. Checked on 244 long-history
+  markets cut to 80 weeks: the signal matched the full history in 83% of
+  weeks (68% with no pattern) and 6.9% of normal weeks were wrongly flagged
+  (21%). Not used in real-time scoring, where it would leak hindsight.
+* Rainfall at the eight producing hubs from NASA POWER (free, no key):
+  `mp_rain_points()`, `mp_power_rain()`, `mp_fetch_rain()`,
+  `mp_rain_weekly()`, `mp_rain_anomaly()`, `mp_read_rain()`,
+  `mp_rain_watch()`; the `rain-update` workflow (Sundays) writes
+  `data/rain/weekly.csv`, and the bulletin has a *Rain at the producing
+  hubs* section.
+* `mp_rain_experiment()`: does a rain correction improve the blend on
+  2019 onwards, fitted on origins to 2018? Written to
+  `data/analysis/rain_experiment.csv`. The published forecast does not use
+  rain.
+* `mp_health_check()` and the daily `health` workflow: data freshness,
+  bulletin (daily) and dashboard (Mondays, to save free-plan hours). Saves
+  `data/health/` and opens or updates a GitHub issue labelled `health` on
+  failure. The bulletin shows the latest result.
+* `scripts/reproduce.R` and the monthly `reproduce` workflow: rebuild the
+  backtest accuracy and crisis check from the commit that made them, on a
+  fresh machine, and fail on any difference beyond rounding. A first run
+  on commit `f2f78e1` matched all 190 values.
+
+## Text
+
+* README, bulletin and dashboard say that prices are wholesale modal
+  prices, not what a farmer receives (*What MandiPulse does not cover*).
+* The one-week forecast is described as, in effect, "no change", as the
+  backtest shows.
+* The dashboard's all-India table has a *Norm* column (own or borrowed),
+  and the bulletin counts borrowed norms per crop.
+
+## Fixes
+
+* `mp_detect_shocks()`: a series shorter than a year no longer gives a
+  vector-length warning (reachable only with a borrowed pattern).
+
+## Tests
+
+* Borrowed norms on synthetic markets with a known pattern (state and
+  national fallback, unchanged own norms, the spread floor, real-time mode,
+  Telegram), the health check (fresh, stale and missing data, a page that
+  does not answer), and rain (a saved NASA POWER response, the request,
+  weekly totals, no look-ahead in anomalies, a planted rain effect found
+  and none found in noise).
+
 # mandipulse 1.4.0 (25 December 2026)
 
 Data quality and a bug audit before a wider launch. Small markets often
 enter last week's price again when nothing new was recorded; one potato
-market showed exactly Rs 200 per quintal for weeks. An outside audit of
-the whole package then found eight more defects, fixed here.
+market showed exactly Rs 200 per quintal for weeks. An audit of the whole
+package then found eight more defects, fixed here.
 
 ## Changed results
 
@@ -189,9 +259,9 @@ tried against a mocked Telegram, and could send the same alert twice.
 
 # mandipulse 1.2.0 (24 December 2026)
 
-Honest scoring. An outside review asked whether the published results used
-hindsight. Testing showed that the forecasts did not, but the historical
-alert scores did; this release fixes that and adds a permanent record.
+Honest scoring. Did the published results use hindsight? Testing showed
+that the forecasts did not, but the historical alert scores did; this
+release fixes that and adds a permanent record.
 
 ## Changed results
 

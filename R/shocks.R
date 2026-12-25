@@ -105,21 +105,33 @@ mp_seasonal_profile <- function(week, value, min_weeks = 156, max_drift = 0.2) {
 #'   are only known once the next real price arrives). Use it to score
 #'   historical alerts honestly; markets need three years of history before
 #'   their first scored year.
+#' @param profiles Optional fallback seasonal patterns, a named list by
+#'   `series_id` (from [mp_pooled_profiles()]). A series too short for its
+#'   own pattern uses its fallback instead, with no drift; its readings are
+#'   marked `norm_source = "pooled"` and always have "low" confidence.
+#'   Ignored when `realtime = TRUE`, because pooled patterns are fitted on
+#'   all the data and would leak hindsight into past years.
 #' @return `weekly` with `norm_value`, `lower` and `upper` (the watch band),
 #'   `pct_vs_norm`, `z`, `signal` (normal, watch or alert), `direction`,
-#'   `run_weeks`, `confidence`, `baseline_age_weeks`, `sigma` and `status`.
+#'   `run_weeks`, `confidence`, `baseline_age_weeks`, `sigma`, `status` and
+#'   `norm_source` (`"own"` or `"pooled"`).
 #' @export
 mp_detect_shocks <- function(weekly, labels = c(up = "spike", down = "crash"),
                              min_weeks = 156, level_window = 52, level_skip = 4,
                              min_level_obs = 13, high_conf_obs = 26,
                              watch = 1.5, alert = 2.25, min_pct = 0.15,
-                             realtime = FALSE) {
+                             realtime = FALSE, profiles = NULL) {
   if (nrow(weekly) == 0) return(empty_shocks(weekly))
+  if (realtime && !is.null(profiles)) {
+    warning("`profiles` is ignored when realtime = TRUE.", call. = FALSE)
+    profiles <- NULL
+  }
   parts <- lapply(split(weekly, weekly$series_id), function(s) {
     s <- s[order(s$week), ]
     run <- function(s, fit_until = NULL) {
       detect_one(s, labels, min_weeks, level_window, level_skip, min_level_obs,
-                 high_conf_obs, watch, alert, min_pct, fit_until)
+                 high_conf_obs, watch, alert, min_pct, fit_until,
+                 fallback = profiles[[s$series_id[1]]])
     }
     if (!realtime) return(run(s))
     # Each calendar year is judged with a seasonal pattern, drift and spread
@@ -154,7 +166,7 @@ run_lengths <- function(direction) {
 
 detect_one <- function(s, labels, min_weeks, level_window, level_skip,
                        min_level_obs, high_conf_obs, watch, alert, min_pct,
-                       fit_until = NULL) {
+                       fit_until = NULL, fallback = NULL) {
   n <- nrow(s)
   out <- s
   out$norm_value <- NA_real_
@@ -169,11 +181,18 @@ detect_one <- function(s, labels, min_weeks, level_window, level_skip,
   out$baseline_age_weeks <- NA_integer_
   out$sigma <- NA_real_
   out$status <- "insufficient_history"
+  out$norm_source <- NA_character_
 
   # Rows the whole-history quantities (seasonal pattern, drift, spread) may
   # be fitted on: all of them, or only those before `fit_until`.
   fit <- if (is.null(fit_until)) rep(TRUE, n) else s$week < fit_until
   prof <- mp_seasonal_profile(s$week[fit], s$value[fit], min_weeks)
+  source <- "own"
+  if (is.null(prof) && !is.null(fallback)) {
+    # Too little history for its own pattern: borrow one, without drift.
+    prof <- structure(as.numeric(fallback), drift = 0)
+    source <- "pooled"
+  }
   if (is.null(prof)) return(out)
 
   y <- log(s$value)
@@ -226,11 +245,19 @@ detect_one <- function(s, labels, min_weeks, level_window, level_skip,
   }
   sigma0 <- stats::mad(resid[usable])
   if (!is.finite(sigma0) || sigma0 <= 0) sigma0 <- stats::sd(resid[usable])
+  # A spread fitted on a year or so of data is too narrow; with a pooled
+  # pattern, use at least the typical spread of the markets it came from.
+  floor_sigma <- attr(fallback, "sigma")
+  if (source == "pooled" && length(floor_sigma) == 1 && is.finite(floor_sigma)) {
+    sigma0 <- max(sigma0, floor_sigma)
+  }
 
   # A stale baseline is less certain: the level keeps wandering while no
   # data arrives. Treat that wander as a random walk whose weekly variance
   # comes from how much fresh baselines move over a year (after drift).
-  yr <- which(fresh & c(rep(FALSE, 52), fresh[seq_len(max(0, n - 52))]) & fit)
+  # (Series shorter than a year, possible with a pooled pattern, have none.)
+  year_ago <- if (n > 52) c(rep(FALSE, 52), fresh[seq_len(n - 52)]) else rep(FALSE, n)
+  yr <- which(fresh & year_ago & fit)
   wander <- if (length(yr) >= 26) {
     stats::mad(base[yr] - base[yr - 52] - drift * (centre[yr] - centre[yr - 52]))^2 / 52
   } else 0
@@ -258,10 +285,11 @@ detect_one <- function(s, labels, min_weeks, level_window, level_skip,
   out$direction <- direction
   out$run_weeks <- run
   out$confidence <- ifelse(is.na(z), NA_character_,
-                    ifelse(n_obs >= high_conf_obs & age <= 8L, "high", "low"))
+                    ifelse(n_obs >= high_conf_obs & age <= 8L & source == "own", "high", "low"))
   out$baseline_age_weeks <- age
   out$sigma <- sigma
   out$status <- ifelse(is.na(norm), "no_baseline", "ok")
+  out$norm_source <- ifelse(is.na(norm), NA_character_, source)
   out
 }
 
@@ -317,6 +345,89 @@ mp_breadth <- function(latest, max_age = 2) {
     )
 }
 
+#' Pooled seasonal patterns for markets with short histories
+#'
+#' Most markets in the all-India data have only a year or two of reports,
+#' too few for their own seasonal pattern. This builds a pattern for each
+#' crop in each state from the markets that do have enough history: the
+#' median, week by week, of their own patterns from [mp_seasonal_profile()].
+#' Where a state has fewer than `min_series` such markets for a crop, the
+#' crop's national pattern is used instead. Pass the result to
+#' [mp_detect_shocks()] as `profiles`.
+#'
+#' Pooling assumes markets of one crop in one state share the timing of
+#' their seasonal swings. Their levels can differ: each market keeps its own
+#' baseline level. Each pattern also carries the median spread (`sigma`) of
+#' the detector on those markets, which [mp_detect_shocks()] uses as the
+#' smallest spread for a market on a pooled pattern: a spread fitted on a
+#' year or so of data is too narrow and raises too many flags.
+#'
+#' Checked on 244 markets with at least three years of history, each cut to
+#' its last 80 weeks and given a pattern pooled from the other markets: the
+#' signal (normal, watch or alert) matched the full-history detector in 83%
+#' of weeks, against 68% with no seasonal pattern; 6.9% of weeks the full
+#' history called normal were flagged (21% with no pattern); and it raised
+#' fewer alerts than the full history (1.9% of weeks against 5.1%).
+#'
+#' @param weekly Output of [mp_weekly_series()].
+#' @param info `series_id`, `commodity` and `state` of each series.
+#' @param min_weeks History a market needs to contribute its own pattern.
+#' @param min_series Markets a state needs before its own pooled pattern is
+#'   used.
+#' @return A named list by `series_id` (every series in `info`): a pattern of
+#'   52 weekly values (log scale, mean zero) with attributes `pooled_from`
+#'   (`"state"` or `"national"`), `n_series` and `sigma`. Crops with no
+#'   contributing market are left out.
+#' @export
+mp_pooled_profiles <- function(weekly, info, min_weeks = 156, min_series = 3) {
+  own <- member_profiles(weekly, min_weeks)
+  if (length(own) == 0) return(list())
+  sh <- mp_detect_shocks(weekly[weekly$series_id %in% names(own), ], min_weeks = min_weeks)
+  fresh <- sh[sh$status %in% "ok" & is.finite(sh$sigma) & sh$baseline_age_weeks %in% 0L, ]
+  sigma <- tapply(fresh$sigma, fresh$series_id, stats::median)
+  pool_profiles(own, info, min_series, sigma = sigma)
+}
+
+# Each series' own seasonal pattern, where it has enough history.
+member_profiles <- function(weekly, min_weeks) {
+  parts <- split(weekly, weekly$series_id)
+  profs <- lapply(parts, function(s) {
+    s <- s[order(s$week), ]
+    mp_seasonal_profile(s$week, s$value, min_weeks)
+  })
+  profs[!vapply(profs, is.null, logical(1))]
+}
+
+# Pooled pattern for every series in `info`, from the member patterns.
+# `exclude` leaves named members out (for leave-one-out checks).
+pool_profiles <- function(own, info, min_series, exclude = character(), sigma = NULL) {
+  info <- unique(as.data.frame(info)[c("series_id", "commodity", "state")])
+  members <- info[info$series_id %in% setdiff(names(own), exclude), ]
+  med <- function(ids) {
+    m <- do.call(rbind, lapply(own[ids], as.numeric))
+    p <- apply(m, 2, stats::median)
+    s <- if (is.null(sigma)) NA_real_ else stats::median(sigma[intersect(ids, names(sigma))])
+    structure(p - mean(p), sigma = if (is.finite(s)) s else NA_real_)
+  }
+  national <- lapply(split(members$series_id, members$commodity), med)
+  by_state <- split(members$series_id, paste(members$commodity, members$state, sep = "|"))
+  by_state <- by_state[lengths(by_state) >= min_series]
+  state_prof <- lapply(by_state, med)
+  out <- vector("list", nrow(info))
+  names(out) <- info$series_id
+  for (i in seq_len(nrow(info))) {
+    key <- paste(info$commodity[i], info$state[i], sep = "|")
+    if (!is.null(state_prof[[key]])) {
+      out[[i]] <- structure(state_prof[[key]], pooled_from = "state",
+                            n_series = length(by_state[[key]]))
+    } else if (!is.null(national[[info$commodity[i]]])) {
+      out[[i]] <- structure(national[[info$commodity[i]]], pooled_from = "national",
+                            n_series = sum(members$commodity == info$commodity[i]))
+    }
+  }
+  out[!vapply(out, is.null, logical(1))]
+}
+
 iso_week <- function(date) {
   pmin(as.integer(format(date, "%V")), 52L)
 }
@@ -324,7 +435,7 @@ iso_week <- function(date) {
 empty_shocks <- function(weekly) {
   out <- weekly
   for (col in c("norm_value", "lower", "upper", "pct_vs_norm", "z", "sigma")) out[[col]] <- numeric()
-  for (col in c("signal", "direction", "confidence", "status")) out[[col]] <- character()
+  for (col in c("signal", "direction", "confidence", "status", "norm_source")) out[[col]] <- character()
   out$run_weeks <- integer()
   out$baseline_age_weeks <- integer()
   out

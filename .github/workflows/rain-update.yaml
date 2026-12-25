@@ -1,0 +1,50 @@
+name: rain-update
+
+# Weekly rainfall at the producing hubs from NASA POWER (free, no key),
+# before the Monday analysis. Writes data/rain/weekly.csv.
+
+on:
+  schedule:
+    # 22:37 UTC Sunday = 04:07 IST Monday, before weekly-bulletin (08:17 IST)
+    - cron: "37 22 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  rain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: local::.
+
+      - name: Fetch rainfall
+        run: Rscript scripts/rain_update.R
+
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/rain
+          if git diff --cached --quiet; then echo "No change."; exit 0; fi
+          git commit -m "data: rain update $(date +%F)"
+          for i in 1 2 3 4 5; do
+            git pull --rebase && git push && break
+            echo "Push failed (attempt $i), retrying"; sleep $((i * 15))
+            [ "$i" = 5 ] && exit 1
+          done

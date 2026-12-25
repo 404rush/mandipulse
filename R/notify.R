@@ -141,7 +141,10 @@ mp_alert_messages <- function(new, panel, arrivals = NULL, ripple = NULL, record
                                 extra, if (extra == 1) "market" else "markets"))
   }
   if (!is.null(india) && nrow(india) > 0) {
-    hot <- india[india$status %in% "ok" & india$signal %in% "alert" & india$weeks_since_data %in% 0 &
+    # A pooled norm is a rougher guide: such markets stay in the tables but
+    # are not announced.
+    own_norm <- if ("norm_source" %in% names(india)) !(india$norm_source %in% "pooled") else TRUE
+    hot <- india[own_norm & india$status %in% "ok" & india$signal %in% "alert" & india$weeks_since_data %in% 0 &
                    is.finite(india$z) & is.finite(india$pct_vs_norm), ]
     if (nrow(hot) > 0) {
       by_crop <- table(hot$commodity)

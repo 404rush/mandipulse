@@ -18,7 +18,9 @@ weeks (before the latest week anywhere) are left out.}
 \value{
 One row per current market and commodity, most unusual first.
 A market whose norm lies outside every price it has reported gets
-status \code{"unreliable_norm"} and no signal.
+status \code{"unreliable_norm"} and no signal. \code{norm_source} says whether
+the market's seasonal norm is its own or pooled from other markets
+(\code{\link[=mp_pooled_profiles]{mp_pooled_profiles()}}).
 }
 \description{
 Latest reading for every market in India

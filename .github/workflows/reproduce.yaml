@@ -1,0 +1,73 @@
+name: reproduce
+
+# Rebuild the headline numbers on a fresh machine and compare them with the
+# committed tables. It checks out the commit that last wrote
+# data/analysis/forecast_accuracy.csv (that commit's code and data), runs
+# scripts/reproduce.R from main, and fails if any number differs by more
+# than rounding. The comparison is kept as an artifact and shown in the
+# run summary. Anyone can do the same on their own machine:
+#   Rscript scripts/reproduce.R
+
+on:
+  schedule:
+    # 03:23 UTC on the 2nd of each month
+    - cron: "23 3 2 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reproduce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          path: main
+
+      - name: Check out the commit that made the numbers
+        id: target
+        run: |
+          sha=$(git -C main log -1 --format=%H -- data/analysis/forecast_accuracy.csv)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          git -C main worktree add "$GITHUB_WORKSPACE/target" "$sha"
+          echo "Reproducing commit $sha"
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          working-directory: target
+          extra-packages: |
+            any::nanoparquet
+            local::.
+
+      - name: Rebuild and compare
+        run: Rscript main/scripts/reproduce.R target "$GITHUB_WORKSPACE/reproduce.csv"
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### Reproduction of commit ${{ steps.target.outputs.sha }}"
+            if [ -f reproduce.csv ]; then
+              total=$(($(wc -l < reproduce.csv) - 1))
+              bad=$(grep -c ',FALSE$' reproduce.csv || true)
+              echo "$((total - bad)) of $total values match the committed tables."
+            else
+              echo "The rebuild did not finish. See the log."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reproduce
+          path: reproduce.csv
+          if-no-files-found: ignore

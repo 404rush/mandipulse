@@ -1,0 +1,77 @@
+name: health
+
+# Once a day, after the evening fetch: is the data fresh, and do the
+# bulletin (daily) and dashboard (Mondays) answer? Saves the result to
+# data/health/ and, when a check fails, opens a GitHub issue (or comments
+# on the open one), which GitHub emails to the repository owner.
+
+on:
+  schedule:
+    # 16:17 UTC = 21:47 IST, after daily-update (19:11 IST)
+    - cron: "17 16 * * *"
+  workflow_dispatch:
+    inputs:
+      check_dashboard:
+        description: "Also open the dashboard (uses free-plan active hours)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      GH_TOKEN: ${{ github.token }}
+      CHECK_DASHBOARD: ${{ github.event.inputs.check_dashboard }}
+      TZ: Asia/Kolkata
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: local::.
+
+      - name: Check
+        id: check
+        continue-on-error: true
+        run: Rscript scripts/health_check.R
+
+      - name: Save the result
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/health
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "health: check $(date +%F)"
+          for i in 1 2 3 4 5; do
+            git pull --rebase && git push && break
+            echo "Push failed (attempt $i), retrying"; sleep $((i * 15))
+            [ "$i" = 5 ] && exit 1
+          done
+
+      - name: Open or update an issue
+        if: steps.check.outcome == 'failure'
+        run: |
+          [ -f health_issue.md ] || echo "The health check could not run. See the workflow log." > health_issue.md
+          open=$(gh issue list --state open --label health --json number --jq '.[0].number')
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body-file health_issue.md
+          else
+            gh label create health --color B60205 --description "Automatic health check" 2>/dev/null || true
+            gh issue create --title "Health check failed" --label health --body-file health_issue.md
+          fi
+          exit 1
