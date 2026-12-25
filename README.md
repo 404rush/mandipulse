@@ -605,13 +605,6 @@ data/log/           permanent log of forecasts and alerts, and the alerts
 NEWS.md             changelog
 ```
 
-## Research
-
-[MandiPulse Research](https://github.com/404rush/mandipulse-research)
-studies whether forecast ranges like these keep their coverage during price
-crises. It uses MandiPulse 1.3.0 (git tag `v1.3.0`) as a fixed, citable
-input, with a pre-registered protocol.
-
 ## Data and credits
 
 * Agmarknet, Directorate of Marketing and Inspection, Ministry of
