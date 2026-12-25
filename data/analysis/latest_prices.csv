@@ -1,14 +1,14 @@
-"series_id","commodity","role","market","week","value","n_days","filled","implausible","norm_value","lower","upper","pct_vs_norm","z","signal","direction","run_weeks","confidence","baseline_age_weeks","sigma","status","weeks_since_data","as_of"
-"onion_pimpalgaon","Onion","producer","Pimpalgaon Baswant",2026-12-21,1625,4,FALSE,FALSE,2508.089,1086.5345,5789.5173,-0.3521,-0.7782,"normal",,0,"high",0,0.5577,"ok",0,2026-12-21
-"onion_lasalgaon","Onion","producer","Lasalgaon",2026-12-21,1751,3,FALSE,FALSE,2185.4657,1034.7735,4615.7541,-0.1988,-0.4447,"normal",,0,"high",0,0.4984,"ok",0,2026-12-21
-"onion_azadpur","Onion","consumer","Azadpur",2026-12-21,1938,4,FALSE,FALSE,1684.3165,886.3368,3200.7267,0.1506,0.3278,"normal",,0,"high",0,0.428,"ok",0,2026-12-21
-"onion_bangalore","Onion","consumer","Bangalore",2026-12-21,2200,4,FALSE,FALSE,2026.6741,1053.8927,3897.3679,0.0855,0.1882,"normal",,0,"high",0,0.4359,"ok",0,2026-12-21
-"potato_azadpur","Potato","consumer","Azadpur",2026-12-21,963,4,FALSE,FALSE,576.6246,346.9219,958.4172,0.6701,1.5141,"watch","spike",1,"high",0,0.3387,"ok",0,2026-12-21
-"potato_farukhabad","Potato","producer","Farukhabad",2026-12-21,761.49,4,FALSE,FALSE,384.6001,192.049,770.2054,0.98,1.4754,"normal",,0,"high",0,0.463,"ok",0,2026-12-21
-"potato_burdwan","Potato","producer","Burdwan",2026-12-21,1140,3,FALSE,FALSE,886.9013,441.5443,1781.461,0.2854,0.5399,"normal",,0,"high",0,0.465,"ok",0,2026-12-21
-"potato_agra","Potato","producer","Agra",2026-12-21,500,3,FALSE,FALSE,393.3913,199.8655,774.3043,0.271,0.5312,"normal",,0,"high",0,0.4514,"ok",0,2026-12-21
-"tomato_azadpur","Tomato","consumer","Azadpur",2026-12-21,1879,4,FALSE,FALSE,1358.6573,671.9509,2747.1496,0.383,0.6908,"normal",,0,"high",0,0.4694,"ok",0,2026-12-21
-"tomato_kolar","Tomato","producer","Kolar",2026-12-21,730,1,FALSE,FALSE,1024.5231,442.9291,2369.7872,-0.2875,-0.6063,"normal",,0,"high",0,0.559,"ok",0,2026-12-21
-"tomato_pune","Tomato","producer","Pune",2026-12-21,1250,4,FALSE,FALSE,1721.1474,768.2208,3856.1159,-0.2737,-0.5948,"normal",,0,"high",0,0.5378,"ok",0,2026-12-21
-"tomato_bangalore","Tomato","consumer","Bangalore",2026-12-21,2400,3,FALSE,FALSE,1777.6598,619.4527,5101.3978,0.3501,0.4271,"normal",,0,"low",0,0.7028,"ok",0,2026-12-21
-"tomato_madanapalli","Tomato","producer","Madanapalli",2026-12-21,1400,4,FALSE,FALSE,1642.4984,629.3322,4286.7677,-0.1476,-0.2498,"normal",,0,"high",0,0.6395,"ok",0,2026-12-21
+"series_id","commodity","role","market","week","value","n_days","filled","implausible","repeated","norm_value","lower","upper","pct_vs_norm","z","signal","direction","run_weeks","confidence","baseline_age_weeks","sigma","status","weeks_since_data","as_of"
+"onion_pimpalgaon","Onion","producer","Pimpalgaon Baswant",2026-12-21,1625,4,FALSE,FALSE,FALSE,2508.089,1086.5345,5789.5173,-0.3521,-0.7782,"normal",,0,"high",0,0.5577,"ok",0,2026-12-21
+"onion_lasalgaon","Onion","producer","Lasalgaon",2026-12-21,1751,3,FALSE,FALSE,FALSE,2185.4657,1034.7735,4615.7541,-0.1988,-0.4447,"normal",,0,"high",0,0.4984,"ok",0,2026-12-21
+"onion_azadpur","Onion","consumer","Azadpur",2026-12-21,1938,4,FALSE,FALSE,FALSE,1684.3165,886.3368,3200.7267,0.1506,0.3278,"normal",,0,"high",0,0.428,"ok",0,2026-12-21
+"onion_bangalore","Onion","consumer","Bangalore",2026-12-21,2200,4,FALSE,FALSE,FALSE,2026.6741,1053.8927,3897.3679,0.0855,0.1882,"normal",,0,"high",0,0.4359,"ok",0,2026-12-21
+"potato_azadpur","Potato","consumer","Azadpur",2026-12-21,963,4,FALSE,FALSE,FALSE,576.6246,346.9219,958.4172,0.6701,1.5141,"watch","spike",1,"high",0,0.3387,"ok",0,2026-12-21
+"potato_farukhabad","Potato","producer","Farukhabad",2026-12-21,761.49,4,FALSE,FALSE,FALSE,384.6001,192.049,770.2054,0.98,1.4754,"normal",,0,"high",0,0.463,"ok",0,2026-12-21
+"potato_burdwan","Potato","producer","Burdwan",2026-12-21,1140,3,FALSE,FALSE,FALSE,886.9013,441.5443,1781.461,0.2854,0.5399,"normal",,0,"high",0,0.465,"ok",0,2026-12-21
+"potato_agra","Potato","producer","Agra",2026-12-21,500,3,FALSE,FALSE,FALSE,393.3913,199.8655,774.3043,0.271,0.5312,"normal",,0,"high",0,0.4514,"ok",0,2026-12-21
+"tomato_azadpur","Tomato","consumer","Azadpur",2026-12-21,1879,4,FALSE,FALSE,FALSE,1358.6573,671.9509,2747.1496,0.383,0.6908,"normal",,0,"high",0,0.4694,"ok",0,2026-12-21
+"tomato_kolar","Tomato","producer","Kolar",2026-12-21,730,1,FALSE,FALSE,FALSE,1024.5231,442.9291,2369.7872,-0.2875,-0.6063,"normal",,0,"high",0,0.559,"ok",0,2026-12-21
+"tomato_pune","Tomato","producer","Pune",2026-12-21,1250,4,FALSE,FALSE,FALSE,1721.1474,768.2208,3856.1159,-0.2737,-0.5948,"normal",,0,"high",0,0.5378,"ok",0,2026-12-21
+"tomato_bangalore","Tomato","consumer","Bangalore",2026-12-21,2400,3,FALSE,FALSE,FALSE,1777.6598,619.4527,5101.3978,0.3501,0.4271,"normal",,0,"low",0,0.7028,"ok",0,2026-12-21
+"tomato_madanapalli","Tomato","producer","Madanapalli",2026-12-21,1400,4,FALSE,FALSE,FALSE,1642.4984,629.3322,4286.7677,-0.1476,-0.2498,"normal",,0,"high",0,0.6395,"ok",0,2026-12-21
