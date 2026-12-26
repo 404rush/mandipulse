@@ -17,7 +17,7 @@ mp_load_dashboard(source = mp_data_source(), ttl = 3600, retry = 60)
 A list of tibbles (\code{latest}, \code{recent}, \code{forecasts}, \code{spillovers},
 \code{ripple}, \code{accuracy}, \code{breadth}, \code{episodes}, \code{india}, \code{india_states},
 \code{thresholds}, \code{leave_one_out}, \code{arrival_check}, \code{accuracy_by_market},
-\code{calibration}, \code{record}, \code{live_accuracy}, \code{panel}) plus \code{as_of}
+\code{calibration}, \code{record}, \code{live_accuracy}, \code{stability}, \code{panel}) plus \code{as_of}
 (the latest data week), \code{source}, \code{loaded_at} and \code{missing} (the
 tables that could not be read, if any).
 }

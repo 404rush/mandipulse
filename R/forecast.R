@@ -233,7 +233,11 @@ mp_choose_models <- function(summary) {
 #' @param max_age Largest allowed age of the latest report, in weeks.
 #' @return One row per market and horizon: `series_id`, `origin`, `h`,
 #'   `target_week`, `model`, `forecast`, `lo` and `hi` (rupees per
-#'   quintal), `leader` and `note`.
+#'   quintal), `leader`, `note`, and, for the blend, where its move comes
+#'   from: `part_season`, `part_normal` (pull toward the past-year level),
+#'   `part_momentum` (the market's own 4-week trend), `part_leader` (the
+#'   leading market's 4-week trend) and `part_constant`, in log points that
+#'   sum to `log(forecast / price)`, and `why`, the same in one line.
 #' @export
 mp_forecast_latest <- function(weekly, panel, chosen = NULL, model = "blend",
                                horizons = 1:4, max_age = 2) {
@@ -258,12 +262,19 @@ mp_forecast_latest <- function(weekly, panel, chosen = NULL, model = "blend",
         if (!is.na(p["pred"])) break
       }
       if (m != want) note <- paste0(want, " unavailable (too little recent data), used ", m)
+      parts <- if (m == "blend") explain_blend(fit, W, j, t0, h) else NULL
+      if (is.null(parts)) parts <- c(season = NA, normal = NA, momentum = NA, leader = NA, constant = NA)
+      leader <- if (m %in% c("ripple", "blend")) fit$leader_id[j] else NA_character_
       rows[[length(rows) + 1]] <- tibble::tibble(
         series_id = id, origin = W$weeks[t0], h = h,
         target_week = W$weeks[t0] + 7 * h, model = m,
         forecast = exp(p[["pred"]]), lo = exp(p[["lo"]]), hi = exp(p[["hi"]]),
-        leader = if (m %in% c("ripple", "blend")) fit$leader_id[j] else NA_character_,
-        note = note
+        leader = leader,
+        note = note,
+        part_season = parts[["season"]], part_normal = parts[["normal"]],
+        part_momentum = parts[["momentum"]], part_leader = parts[["leader"]],
+        part_constant = parts[["constant"]],
+        why = why_text(parts, panel$live_market[match(leader, panel$series_id)])
       )
     }
   }
@@ -474,6 +485,44 @@ predict_vec <- function(fit, W, j, tvec, h, model, intervals = TRUE) {
   na[, "lo"] <- pred + q[1]
   na[, "hi"] <- pred + q[2]
   na
+}
+
+# The blend's move from this week's price, in log points, split into its
+# parts. blend = (naive + ripple) / 2, so its change is half the ripple
+# model's change: half of each term of the regression, plus half the
+# seasonal step. Falls back to `reversion` (no leader term) as the blend
+# does. The parts sum to log(forecast) - log(price).
+explain_blend <- function(fit, W, j, t, h) {
+  prof <- fit$prof[[j]]
+  if (is.null(prof)) return(NULL)
+  season <- prof[iso_week(W$weeks[t] + 7 * h)] - prof[iso_week(W$weeks[t])]
+  for (model in c("ripple", "reversion")) {
+    b <- fit$coefs[[paste(model, h, j)]]
+    if (is.null(b)) next
+    x <- c(1, fit$dev[t, j], fit$mom[t, j])
+    if (model == "ripple") x <- c(x, fit$lead_mom[t, j])
+    if (any(is.na(x))) next
+    terms <- unname(b * x) / 2
+    return(c(season = unname(season) / 2, normal = terms[2], momentum = terms[3],
+             leader = if (model == "ripple") terms[4] else 0, constant = terms[1]))
+  }
+  NULL
+}
+
+# One line saying where a forecast's move comes from, largest parts first.
+why_text <- function(parts, leader_name = NA_character_) {
+  if (is.null(parts) || any(is.na(parts))) return("")
+  total <- exp(sum(parts)) - 1
+  label <- c(season = "usual seasonal change", normal = "pull back toward normal",
+             momentum = "its own recent trend",
+             leader = if (is.na(leader_name)) "the leading market" else paste0(leader_name, "'s recent move"),
+             constant = "average drift")
+  p <- parts[abs(parts) >= 0.005]
+  p <- p[order(-abs(p))]
+  head <- if (abs(total) < 0.005) "About unchanged" else
+    sprintf("%s %.0f%%", if (total >= 0) "Up" else "Down", abs(100 * total))
+  if (length(p) == 0) return(paste0(head, ": no part above half a percent."))
+  paste0(head, ": ", paste(sprintf("%s %+.0f%%", label[names(p)], 100 * p), collapse = ", "), ".")
 }
 
 predict_one <- function(fit, W, j, t, h, model) {

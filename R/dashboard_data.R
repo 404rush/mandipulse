@@ -32,7 +32,7 @@ mp_data_source <- function() {
 #' @return A list of tibbles (`latest`, `recent`, `forecasts`, `spillovers`,
 #'   `ripple`, `accuracy`, `breadth`, `episodes`, `india`, `india_states`,
 #'   `thresholds`, `leave_one_out`, `arrival_check`, `accuracy_by_market`,
-#'   `calibration`, `record`, `live_accuracy`, `panel`) plus `as_of`
+#'   `calibration`, `record`, `live_accuracy`, `stability`, `panel`) plus `as_of`
 #'   (the latest data week), `source`, `loaded_at` and `missing` (the
 #'   tables that could not be read, if any).
 #' @export
@@ -82,6 +82,7 @@ mp_load_dashboard <- function(source = mp_data_source(), ttl = 3600, retry = 60)
     calibration = get("calibration"),
     record = get("forecast_record", c("logged_on", "origin", "target_week")),
     live_accuracy = get("live_accuracy"),
+    stability = get("spillover_stability"),
     panel = mp_panel()
   )
   if (length(missing) && !is.null(hit) && !length(hit$missing)) {
@@ -114,7 +115,8 @@ mp_load_dashboard <- function(source = mp_data_source(), ttl = 3600, retry = 60)
   recent_prices = c("series_id", "week", "value", "norm_value", "lower", "upper",
                     "pct_vs_norm", "z", "signal", "direction"),
   forecasts = c("series_id", "origin", "h", "target_week", "model", "forecast", "lo", "hi",
-                "leader", "note"),
+                "leader", "note", "part_season", "part_normal", "part_momentum", "part_leader",
+                "part_constant", "why"),
   spillovers = c("commodity", "market_a", "market_b", "n_weeks", "corr_same_week",
                  "best_lag", "corr_best", "granger_p_a_to_b", "granger_p_b_to_a",
                  "pass_through_a_to_b", "pass_through_b_to_a", "granger_q_a_to_b",
@@ -129,7 +131,8 @@ mp_load_dashboard <- function(source = mp_data_source(), ttl = 3600, retry = 60)
                      "peak_pct_vs_norm", "peak_z"),
   india_latest = c("series_id", "commodity", "state", "district", "market", "week", "value",
                    "norm_value", "pct_vs_norm", "z", "signal", "direction", "confidence",
-                   "status", "norm_source", "weeks_since_data", "lat", "lon", "located"),
+                   "status", "norm_source", "weeks_since_data", "lat", "lon", "located",
+                   "quality_score", "quality_grade"),
   india_states = c("commodity", "state", "markets", "alerts_up", "alerts_down",
                    "watches_up", "watches_down", "median_pct_vs_norm"),
   event_thresholds = c("z_threshold", "cases", "alarm_episodes", "recall", "precision", "f1"),
@@ -143,11 +146,15 @@ mp_load_dashboard <- function(source = mp_data_source(), ttl = 3600, retry = 60)
   forecast_record = c("logged_on", "series_id", "origin", "h", "target_week", "model",
                       "forecast", "lo", "hi", "actual", "at_origin", "error", "naive_error",
                       "in_range", "status"),
-  live_accuracy = c("h", "logged", "scored", "mape", "mape_naive", "coverage")
+  live_accuracy = c("h", "logged", "scored", "mape", "mape_naive", "coverage"),
+  spillover_stability = c("commodity", "from", "to", "windows", "windows_linked", "share",
+                          "in_latest", "pass_through_median", "pass_through_low",
+                          "pass_through_high", "stable")
 )
 
 # Tables added in version 1.1.0. A data folder from before then lacks them,
 # which is not an error.
 .dash_optional <- c("india_latest", "india_states", "event_thresholds",
                     "event_leave_one_out", "arrival_check", "forecast_accuracy_by_market",
-                    "calibration", "forecast_record", "live_accuracy")
+                    "calibration", "forecast_record", "live_accuracy",
+                    "spillover_stability")

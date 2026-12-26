@@ -20,14 +20,7 @@ against what happened (see the live log).
 
 | # | Item | What it does | Needs |
 |---|---|---|---|
-| 6 | Heat at the hubs | Add temperature (NASA POWER `T2M_MAX`) next to rain: heatwave flags in the bulletin and a second term in the rain experiment | The 1.5.0 rain code |
 | 7 | Drift check | Compare live-log errors over the last 12 weeks with the backtest; flag in the health check when they drift apart | A few months of scored live forecasts |
-| 8 | Data-quality score per market | One score from reporting gaps, repeated prices and dropped records, shown next to each market | `data_quality.csv` (exists since 1.4.0) |
-| 9 | Why the forecast moved | One line per forecast: how much comes from the pull back toward normal and how much from the leading market | The ripple model's parts |
-| 10 | Policy events | A sourced list of export bans, minimum export prices, stock limits and buffer releases for tomato, onion and potato, marked on the charts | Manual entries from PIB and ministry notices, each with its source |
-| 11 | Market network over time | The spillover network refitted on rolling windows, showing only links that hold across periods, with their uncertainty | `mp_spillovers()` and `mp_plot_network()` (exist) |
-| 12 | Map of India | Markets on a map, coloured by how far their price is from normal | The district points (since 1.6.0); `leaflet` (free) |
-| 13 | Rain to distant markets | How rain at producing hubs shows up in city prices, and with what delay | A year or more of the 1.5.0 rain data |
 
 ## Needs users or a new data source
 
@@ -46,6 +39,6 @@ against what happened (see the live log).
 | 7-day daily forecasts | The data and models are weekly, and one week ahead the forecast is in effect "no change" |
 | WhatsApp or SMS alerts | Both cost money per message; Telegram is free |
 | Transport-disruption signals | No free, systematic source |
-| MSP comparison | The Government fixes MSPs for 22 mandated crops, and vegetables are not among them; tomato, onion and potato are handled under the Market Intervention Scheme instead (item 10 can record such interventions) |
+| MSP comparison | The Government fixes MSPs for 22 mandated crops, and vegetables are not among them; tomato, onion and potato are handled under the Market Intervention Scheme instead (`policy_events.csv` can record such interventions) |
 | Arrival-volume forecasting | No live arrivals to forecast (item 14 first) |
 | Renaming it an "intelligence platform" | Adds no capability |

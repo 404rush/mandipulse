@@ -1,6 +1,64 @@
 Changelog: all notable changes to Mandi Pulse, newest first. Dates are IST.
 Versions follow the `Version` field in `DESCRIPTION`.
 
+# mandipulse 1.7.0 (26 December 2026)
+
+Seven additions from the roadmap: a data-quality grade for every market, a
+map of India, why each forecast moved, which market links hold over time,
+heat at the producing hubs, rain traced to distant markets, and government
+measures marked on the charts.
+
+## New
+
+* `mp_quality_score()`: a score out of 100 and a grade (A, B or C) for every
+  market, from its last 52 weeks: the share of weeks with a real price,
+  less repeated and impossible prices. On the data of 26 December 2026,
+  1,278 markets are graded A, 941 B and 742 C. `india_latest.csv` has
+  `quality_score` and `quality_grade`; the All India table shows the grade
+  in a `Data` column; `GET /india` gives `data_quality` and
+  `data_quality_score`, along with `norm_source`, `lat` and `lon`.
+* `mp_plot_india()`: every market with a current reading on a map of India,
+  coloured by its distance from normal, with rings around alerts. Shown on
+  the dashboard's All India page. State outlines from DataMeet (CC BY 4.0),
+  simplified to about 6 km (`inst/extdata/india_outline.csv`, built by
+  `data-raw/india_outline.R`).
+* Why the forecast moved: `mp_forecast_latest()` splits each blend
+  forecast into the usual seasonal change, the pull toward normal, the
+  market's own trend, the leader's move and an average drift
+  (`part_*` columns), which add up exactly to the change from the latest
+  price, and writes the largest ones out in `why`. Shown in the market
+  explorer and returned by `GET /forecast`.
+* `mp_spillover_stability()`, written to
+  `data/analysis/spillover_stability.csv`: the spillover tests refitted on
+  6-year windows every 2 years since 2008, with the share of windows in
+  which each direction holds and its pass-through range. 12 of 44 directed
+  pairs hold in at least two-thirds of the windows, including 9 of the 13
+  one-way links over the full history. `mp_stable_spillovers()` keeps only
+  those; the dashboard's network shows them by default, with a switch for
+  the full history.
+* Heat at the hubs: the rain update now also fetches the daily high
+  (NASA POWER `T2M_MAX`). `data/rain/weekly.csv` gains `tmax_c` (mean daily
+  high) and `hot_days` (days at 40°C or more). `mp_heat_anomaly()` compares
+  the last four weeks with the same weeks of earlier years and marks
+  unusually hot spells; the bulletin's hub table shows the daily high and
+  its difference from normal once the data are there, and
+  `mp_rain_experiment()` adds heat as a third term (`coef_heat`).
+* `mp_rain_transmission()`, written to `data/analysis/rain_transmission.csv`:
+  does rain at a hub show up 2 to 16 weeks later in prices at other markets
+  of the same crop? Newey-West errors and Benjamini-Hochberg adjustment.
+  Of 210 tests on 2008-2026 data, 3 hold at q < 0.1, all for rain at
+  Burdwan and potato prices at Farukhabad (+5.2% four weeks after rain
+  twice the normal, 2.5% to 8.0%, q 0.037). The bulletin reports the count
+  and the clearest link.
+* `mp_policy_events()` and `inst/extdata/policy_events.csv`: 13 export
+  bans, export duties, minimum export prices, stock limits and subsidised
+  sales since 2019, each dated and linked to its source. The market
+  explorer marks them on the chart (`mp_plot_shocks(events = )`).
+
+## Fixes
+
+* `mp_rain_weekly()` counts hot days before averaging the daily highs.
+
 # mandipulse 1.6.0 (26 December 2026)
 
 Two new dashboard pages: what a seller would keep at nearby mandis, and how

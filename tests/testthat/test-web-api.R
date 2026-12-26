@@ -94,6 +94,7 @@ test_that("handlers return the documented fields", {
   f <- mp_api_forecast(d, "onion_azadpur")
   expect_equal(f$weeks_ahead, 1:4)
   expect_true(all(f$low_rs_kg <= f$forecast_rs_kg & f$forecast_rs_kg <= f$high_rs_kg))
+  expect_true("why" %in% names(f))
 
   s <- mp_api_series(d, "tomato_kolar", weeks = 5)
   expect_equal(nrow(s), 5)
@@ -202,6 +203,8 @@ test_that("the all-India endpoints filter by commodity, state and signal", {
   expect_equal(flagged$price_rs_kg[flagged$name == "Kolar APMC"], 9.3)
   expect_equal(nrow(mp_api_india(d, "tomato", signal = "watch")), 0)
   expect_true("weeks_since_data" %in% names(all))
+  expect_true(all(c("norm_source", "data_quality", "data_quality_score", "lat", "lon") %in% names(all)))
+  expect_true(all(all$data_quality %in% c("A", "B", "C", NA)))
   # A watch or alert from more than two weeks ago is not current.
   d2 <- d
   d2$india$weeks_since_data[d2$india$signal %in% c("watch", "alert")] <- 3L

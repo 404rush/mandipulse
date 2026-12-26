@@ -27,8 +27,8 @@ mp_rain_experiment(
 }
 \value{
 One row per crop and horizon: \code{n_train}, \code{n_test}, \code{coef_4w},
-\code{coef_12w}, \code{mape_blend}, \code{mape_rain}, \code{skill} (1 minus the ratio of
-mean absolute log errors) and \code{dm_p}.
+\code{coef_12w}, \code{coef_heat}, \code{mape_blend}, \code{mape_rain}, \code{skill} (1 minus the
+ratio of mean absolute log errors) and \code{dm_p}.
 }
 \description{
 Adds a rainfall correction to the blend forecast and checks it on years
@@ -43,6 +43,10 @@ Diebold-Mariano test on absolute log errors (errors in the same week
 averaged first, Newey-West variance).
 }
 \details{
+When the rain data carry temperature (since 1.7.0), a third term is
+added: the hub's heat anomaly over the last 4 weeks (\code{\link[=mp_heat_anomaly]{mp_heat_anomaly()}},
+deg C above normal), with its coefficient in \code{coef_heat}.
+
 This is an experiment. The published forecast does not use rainfall
 unless this shows a clear gain on the test years.
 }

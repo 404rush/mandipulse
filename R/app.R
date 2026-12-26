@@ -59,6 +59,8 @@ mp_app_ui <- function() {
       card(
         "Who leads whom",
         shiny::radioButtons("net_commodity", NULL, c("Onion", "Tomato", "Potato"), inline = TRUE),
+        shiny::checkboxInput("net_stable", "Only links that hold in at least two-thirds of 6-year windows since 2008",
+                             TRUE),
         shiny::plotOutput("network", height = "auto")
       )
     ),
@@ -87,6 +89,7 @@ mp_app_ui <- function() {
           shiny::checkboxInput("india_flagged", "Only markets on watch or alert", TRUE),
           shiny::uiOutput("india_note")
         ),
+        card("Map", shiny::plotOutput("india_map", height = "620px")),
         card("By state", shiny::tableOutput("india_states")),
         card("Markets", shiny::tableOutput("india_markets"))
       )
@@ -208,6 +211,7 @@ mp_app_server <- function(source = mp_data_source(), ttl = 3600) {
       nm <- p$live_market[match(id, p$series_id)]
       ifelse(is.na(nm), id, nm)
     }
+    policy <- mp_policy_events()
     pct <- function(x) ifelse(is.na(x), "", sprintf("%+.0f%%", 100 * x))
     rs <- function(x) ifelse(is.na(x), "", sprintf("\u20b9%.1f", x / 100))
 
@@ -277,7 +281,10 @@ mp_app_server <- function(source = mp_data_source(), ttl = 3600) {
       !is.null(w) && w < 640
     })
     output$network <- shiny::renderPlot({
-      mp_plot_network(d()$panel, d()$spillovers, d()$latest, input$net_commodity,
+      sp <- d()$spillovers
+      st <- d()$stability
+      if (isTRUE(input$net_stable) && nrow(st) > 0) sp <- mp_stable_spillovers(sp, st)
+      mp_plot_network(d()$panel, sp, d()$latest, input$net_commodity,
                       legend = if (narrow()) "bottom" else "right")
     }, res = 96, height = function() if (narrow()) 560 else 380)
 
@@ -293,7 +300,8 @@ mp_app_server <- function(source = mp_data_source(), ttl = 3600) {
     output$market_plot <- shiny::renderPlot({
       shiny::req(input$market)
       plot <- mp_plot_shocks(d()$recent, d()$panel, input$commodity, weeks = input$weeks,
-                             series = input$market, forecasts = d()$forecasts, caption = caption)
+                             series = input$market, forecasts = d()$forecasts, caption = caption,
+                             events = policy)
       shiny::validate(shiny::need(!is.null(plot), "No price history for this market yet."))
       mp_draw_with_logo(plot, logo, max_width = 1.3)
     }, res = 96)
@@ -322,6 +330,7 @@ mp_app_server <- function(source = mp_data_source(), ttl = 3600) {
         `Week of` = format(as.Date(f$target_week), "%d %b %Y"),
         `Forecast per kg` = sprintf("\u20b9%.1f", f$forecast_rs_kg),
         `80% range` = sprintf("\u20b9%.1f to \u20b9%.1f", f$low_rs_kg, f$high_rs_kg),
+        `Why` = f$why,
         check.names = FALSE
       )
     })
@@ -401,11 +410,19 @@ mp_app_server <- function(source = mp_data_source(), ttl = 3600) {
       x <- india()
       ok <- sum(x$status %in% "ok")
       shiny::p(class = "mp-muted mt-2",
-               sprintf("%d markets reported a new %s price in the last five weeks. %d have the two years",
+               sprintf("%d markets reported a new %s price in the last five weeks. %d have a seasonal",
                        nrow(x), tolower(india_crop()), ok),
-               "of history needed for a seasonal norm. Every market reporting to Agmarknet",
-               "is included, not just the panel.")
+               "norm, their own or one borrowed from long-history markets of the same crop in",
+               "their state. Every market reporting to Agmarknet is included, not just the panel.",
+               "'Data' grades each market's reporting over the last year: A (regular, rarely",
+               "repeated), B or C (often missing or repeated).")
     })
+
+    output$india_map <- shiny::renderPlot({
+      p <- mp_plot_india(d()$india, india_crop())
+      shiny::validate(shiny::need(!is.null(p), "No located market with a current reading."))
+      p
+    }, res = 96)
 
     output$india_states <- shiny::renderTable({
       st <- d()$india_states
@@ -448,6 +465,7 @@ mp_app_server <- function(source = mp_data_source(), ttl = 3600) {
         Norm = if ("norm_source" %in% names(x)) {
           ifelse(x$norm_source %in% "pooled", "borrowed", "own")
         } else rep("own", nrow(x)),
+        Data = ifelse(is.na(x$quality_grade), "", x$quality_grade),
         check.names = FALSE
       )
     })

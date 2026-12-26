@@ -11,7 +11,8 @@ mp_plot_shocks(
   weeks = 104,
   caption = NULL,
   series = NULL,
-  forecasts = NULL
+  forecasts = NULL,
+  events = NULL
 )
 }
 \arguments{
@@ -28,6 +29,9 @@ mp_plot_shocks(
 \item{series}{Optional series IDs, to draw only some markets.}
 
 \item{forecasts}{Optional output of \code{\link[=mp_forecast_latest]{mp_forecast_latest()}}.}
+
+\item{events}{Optional output of \code{\link[=mp_policy_events]{mp_policy_events()}}: government
+measures for this crop inside the window are drawn as dotted lines.}
 }
 \value{
 A ggplot object, or \code{NULL} if there is nothing to draw.

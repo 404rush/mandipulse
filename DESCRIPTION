@@ -1,6 +1,6 @@
 Package: mandipulse
 Title: Early Warning for Tomato, Onion and Potato Price Shocks in Indian Mandis
-Version: 1.6.0
+Version: 1.7.0
 Authors@R:
     person("Arush", "Giri", email = "rush.outward120@passinbox.com", role = c("aut", "cre"))
 Description: Fetches daily wholesale prices for tomato, onion and potato from

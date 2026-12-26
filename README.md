@@ -36,6 +36,7 @@ an interactive Shiny dashboard and a REST API, packaged in one Docker image.
 | 8 | Data quality: repeated prices left out of the all-India screen, a public list of every dropped record | Done (1.4.0) |
 | 9 | Closing known gaps: borrowed seasonal norms for short-history markets, daily health check, a reproduction workflow, rainfall at the producing hubs, a clear wholesale-only scope | Done (1.5.0) |
 | 10 | Net price at nearby mandis; an accuracy page with range calibration and the live forecast record | Done (1.6.0) |
+| 11 | A data-quality grade for every market, a map of India, why each forecast moved, which market links hold over time, heat at the hubs, rain traced to distant markets, government measures on the charts | Done (1.7.0) |
 
 Every change is listed in [NEWS.md](NEWS.md), the changelog. Ideas accepted for later
 versions, and the ones turned down, are in [ROADMAP.md](ROADMAP.md).
@@ -254,6 +255,35 @@ the rest become two-way. The ripple model re-learns its leader at every
 refit, so it follows such changes, but a link in this table is a tendency,
 not a rule.
 
+**Which links hold.** `mp_spillover_stability()` refits the tests on
+6-year windows starting every 2 years from 2008 (seven windows, the last
+one shorter) and counts, for each direction of each pair, the windows in
+which it is significant (q < 0.05). A link is called stable when it holds
+in at least two-thirds of them; the median pass-through across those
+windows comes with its range. On the data of 26 December 2026, 12 of the
+44 directed pairs are stable, including 9 of the 13 one-way links in the
+table above:
+
+| Crop | Stable link | Windows | Pass-through (range across windows) |
+|---|---|---|---|
+| Onion | Lasalgaon to Azadpur | all | 73% (58% to 76%) |
+| Onion | Lasalgaon to Bangalore | 6 of 7 | 74% (62% to 87%) |
+| Onion | Pimpalgaon Baswant to Bangalore | all | 73% (60% to 86%) |
+| Onion | Pimpalgaon Baswant to Azadpur | 6 of 7 | 67% (60% to 71%) |
+| Onion | Bangalore to Azadpur | 6 of 7 | 68% (62% to 75%) |
+| Tomato | Kolar to Bangalore | all | 109% (104% to 111%) |
+| Tomato | Madanapalli to Bangalore | all | 90% (80% to 92%) |
+| Tomato | Madanapalli to Pune | 5 of 6 | 59% (50% to 59%) |
+| Potato | Burdwan to Agra | all | 45% (36% to 58%) |
+| Potato | Farukhabad to Agra | all | 66% (45% to 76%) |
+| Potato | Farukhabad to Azadpur | 5 of 7 | 50% (22% to 77%) |
+| Potato | Azadpur to Agra | all | 65% (34% to 70%) |
+
+Kolar to Azadpur, Madanapalli to Azadpur, Pune to Bangalore and Burdwan to
+Azadpur are significant over the full history but not in most windows. The
+dashboard's network shows only stable links by default, with a switch for
+the full-history view.
+
 `mp_ripple_watch()` combines this with the week's signals: when a leading
 market is on watch or alert, the bulletin names the markets that usually
 follow and where they stand now.
@@ -329,6 +359,15 @@ data. In weeks inside the known crises they held it only 56% to 61% of the
 time, depending on the horizon (about 220 forecasts per horizon). Read the
 ranges as typical uncertainty, not as crisis-proof.
 
+**Why the forecast moved.** Each blend forecast is split into the parts
+that make it: the usual seasonal change, the pull back toward the market's
+normal, its own recent trend, the leading market's recent move and an
+average drift. The parts add up exactly to the change from the latest
+price, and the largest ones are written out in the dashboard and the API,
+for example "Down 7%: Pimpalgaon Baswant's recent move -9%, its own recent
+trend +4%, usual seasonal change -2%" (Azadpur onion, 4 weeks ahead, on the
+data of 26 December 2026).
+
 The model needs 13 reported weeks in the past year. Until the live feed has
 that many after the gap since CEDA's last update, forecasts fall back to the
 seasonal pattern alone and the bulletin says so.
@@ -357,27 +396,57 @@ arrivals, so live use needs CEDA's archive to be current.
 Heavy rain at harvest and a weak monsoon have both come before past price
 spikes (the Economic Survey 2021-22 links the late-2020 onion spike to
 heavy September rain in Karnataka and Maharashtra). The `rain-update`
-workflow fetches daily rainfall at the eight producing hubs of the panel
-(`inst/extdata/rain_points.csv`) from NASA POWER, which is free and needs
-no key, every Sunday night, and stores weekly totals in
+workflow fetches daily rainfall and daily highs at the eight producing hubs
+of the panel (`inst/extdata/rain_points.csv`) from NASA POWER, which is
+free and needs no key, every Sunday night, and stores weekly totals, the
+mean daily high and the number of days at 40°C or more in
 `data/rain/weekly.csv`. `mp_rain_anomaly()` compares each hub's last four
 weeks with the same weeks of 1991-2020, using only years before the week
 in question; the bulletin lists each hub's rain against normal and marks
-unusually wet or dry spells. This is context next to the price signals,
-not an alert.
+unusually wet or dry spells. `mp_heat_anomaly()` does the same for the
+mean daily high over the last four weeks, in degrees above or below
+normal, and marks a spell unusually hot when it is warmer than 90% of
+earlier years and at least 2°C above normal. All of this is context next
+to the price signals, not an alert.
 
 Rain does not enter the forecasts. `mp_rain_experiment()` tests whether it
 should: it fits a rain correction to the blend's errors on origins up to
 2018 (rain anomalies over the last 4 and 12 weeks, ending the week before
 the origin; a city market uses the mean over its crop's producing hubs)
 and scores it on 2019 onwards against the plain blend, with a
-Diebold-Mariano test. The result is written to
-`data/analysis/rain_experiment.csv` after the first rain update, and the
-published forecast will only change if the gain is clear across crops.
+Diebold-Mariano test. Once the weekly file has daily highs, the 4-week heat
+anomaly is added as a third term. The result is written to
+`data/analysis/rain_experiment.csv`. On rain alone it shows no gain:
+errors change by 1% or less either way for every crop and horizon
+(slightly worse for tomato), so rain stays out of the forecasts.
+
+**Rain at one hub, prices elsewhere.** `mp_rain_transmission()` asks a
+narrower question: does rain at a producing hub show up later in the
+prices of other markets of the same crop? For each hub and market it
+regresses the market's seasonally adjusted price change over the next 2,
+4, 6, 8, 12 and 16 weeks on the hub's 4-week rain anomaly, with
+Newey-West standard errors (the changes overlap) and Benjamini-Hochberg
+adjustment over all tests. Of 210 tests on 2008-2026 data, 3 hold at
+q < 0.1, all for one pair: rain twice the normal at Burdwan goes with
+potato prices at Farukhabad 5.2% higher four weeks later (2.5% to 8.0%,
+q 0.037), with smaller effects at two and six weeks. Every other hub and
+market shows nothing clear. The bulletin reports the count and the
+clearest link; it is a past association, not a forecast.
 
 A point near a market town stands for its growing area only roughly, and
 city markets such as Azadpur draw from several states, so only producing
 hubs have their own rainfall.
+
+### Government measures
+
+Export bans, export duties, minimum export prices, stock limits and
+subsidised sales have moved these prices more than once.
+`inst/extdata/policy_events.csv` lists 13 such measures since 2019, each
+with its date and a link to its source (mostly Press Information Bureau
+releases), and `mp_policy_events()` reads it. The market explorer marks
+the ones inside its window with a dotted line and a short label. Only
+measures with an official or clearly reported date are listed; the list
+is added to by hand.
 
 ### All India
 
@@ -420,6 +489,20 @@ its own level, and its spread is never narrower than the typical spread of
 the markets it borrows from, because a spread fitted on a year of data is
 too narrow. Its readings are marked `norm_source = "pooled"`, always have
 low confidence, and are never sent as Telegram alerts.
+
+**Data-quality grades.** `mp_quality_score()` grades every market on its
+last 52 weeks: the share of weeks with a real price, times one minus the
+share of repeated prices, times one minus the share of impossible prices,
+as a score out of 100. A is 80 or more, B is 50 to 79, C is below 50. The
+dashboard's All India table shows the grade, and the API gives the grade
+and score. On the data of 26 December 2026, 1,278 markets are graded A,
+941 B and 742 C. A grade describes how complete and clean the feed is,
+not whether the price is right.
+
+**Map.** The dashboard's All India page draws every market with a current
+reading on a map, coloured by how far its price is from normal, with a
+ring around alerts. Markets are placed at their district, so markets in
+one district share a dot.
 
 Checked on 244 markets with three years or more, each cut to its last 80
 weeks and given a pattern borrowed from the other markets:
@@ -520,9 +603,11 @@ fails, the step is marked failed in the Actions log.
 The **dashboard** (`mp_app()`, built with Shiny and bslib) is live at
 <https://404rush.shinyapps.io/mandipulse/> and has seven pages:
 this week's signals by crop, with ripple watch and a diagram of which
-markets lead which; a market explorer with forecasts; all of India by state
-and market; all forecasts; accuracy; net price at nearby mandis; and method
-and credits.
+markets lead which (stable links only, unless switched to the full
+history); a market explorer with forecasts, why each forecast moved, and
+government measures marked on the chart; all of India by state and market,
+with a data-quality grade per market and a map; all forecasts; accuracy;
+net price at nearby mandis; and method and credits.
 
 **Accuracy.** How often the 80% ranges held the outcome on 2019 onwards, by
 crop and horizon, in ordinary weeks and in documented crisis weeks, with
@@ -562,10 +647,10 @@ JSON, with interactive documentation at `/__docs__/`:
 | `GET /markets` | The markets tracked, with location and latest signal |
 | `GET /latest?commodity=onion` | Latest price per market against its seasonal norm |
 | `GET /alerts` | Markets on watch or alert, and markets likely to follow |
-| `GET /forecast?market=tomato_azadpur` | Forecasts 1 to 4 weeks ahead with 80% ranges |
+| `GET /forecast?market=tomato_azadpur` | Forecasts 1 to 4 weeks ahead with 80% ranges, and why each moved |
 | `GET /series?market=onion_lasalgaon&weeks=52` | Recent weekly prices, norm and signals |
 | `GET /leaders?commodity=tomato` | Which markets lead which |
-| `GET /india?commodity=onion&state=Maharashtra&signal=flagged` | Every market in India with a current reading (`signal`: alert, watch, normal or flagged) |
+| `GET /india?commodity=onion&state=Maharashtra&signal=flagged` | Every market in India with a current reading (`signal`: alert, watch, normal or flagged), its data-quality grade and location |
 | `GET /india/states?commodity=onion` | Alerts and watches per state |
 | `GET /record?market=onion_azadpur` | Every published forecast, and how it turned out |
 | `GET /calibration?commodity=tomato` | Backtest error and 80%-range coverage, in ordinary and crisis weeks (`commodity=all` for all crops together) |
@@ -591,7 +676,7 @@ With Docker (the image is built, smoke-tested and published by the
 
 ```sh
 docker run -p 3838:3838 ghcr.io/404rush/mandipulse        # dashboard: http://localhost:3838
-# pin a release instead of the latest build: ghcr.io/404rush/mandipulse:1.6.0
+# pin a release instead of the latest build: ghcr.io/404rush/mandipulse:1.7.0
 docker run -p 8000:8000 ghcr.io/404rush/mandipulse api    # API: http://localhost:8000/__docs__/
 docker compose up                                         # both
 ```
@@ -698,7 +783,11 @@ above, including that its token never appears in an error. NASA POWER is replace
 The borrowed seasonal norms are tested on synthetic markets whose
 pattern is known, the health check on folders with fresh, stale and
 missing data, and the rain experiment on a backtest with a planted rain
-effect (found) and one without (no gain). The API handlers are tested on trimmed copies of real output
+effect (found) and one without (no gain). Heat anomalies are tested on a
+planted hot month, rain transmission on a planted four-week effect at a
+distant market, link stability on a lead that holds and one that stops,
+and the forecast breakdown by checking that its parts add up to the
+forecast. The API handlers are tested on trimmed copies of real output
 tables, and one test starts the API as a real web server and calls it over
 HTTP. The dashboard's server logic is tested with `shiny::testServer()`.
 
@@ -711,17 +800,19 @@ R/                  package functions
   panel.R             market panel and name-to-ID matching
   series.R            stitching sources into weekly series
   shocks.R            seasonal norms (own or borrowed), z-scores, signals
+  quality.R           data-quality grade per market
   places.R            district locations of markets, distances
   netprice.R          net price at nearby mandis
   accuracy.R          range calibration, the forecast record
-  rain.R              rainfall at the producing hubs, rain experiment
+  rain.R              rain and heat at the producing hubs, rain experiment,
+                      rain at distant markets
   health.R            health check of data and pages
-  spillover.R         who leads whom, ripple watch
+  spillover.R         who leads whom, which links hold, ripple watch
   forecast.R          forecast models and walk-forward backtest
   india.R             every market in India
   validation.R        out-of-sample threshold check, arrivals as a warning
   log.R notify.R      permanent forecast log, alert record, Telegram alerts
-  analysis.R plot.R   episodes, outputs, charts
+  analysis.R plot.R   episodes, outputs, charts, map, government measures
   dashboard_data.R    loading results for the dashboard and API
   app.R web_api.R     Shiny dashboard, plumber API
 tests/testthat/     unit tests, fixtures and fake servers
@@ -731,7 +822,10 @@ scripts/            history downloads, Telegram alerts, rain update,
                     health check, reproduction
 reports/            Quarto bulletin
 inst/app/www/       dashboard assets
-data-raw/           how the district points file was built
+inst/extdata/       market panel, crisis list, rain hubs, district points
+                    and aliases, state outlines, government measures
+data-raw/           how the district points and state outline files were
+                    built
 Dockerfile docker/  container image and its entrypoint
 data/raw/           daily snapshots, one folder per arrival date
 data/history/       CEDA history for the panel
@@ -767,6 +861,13 @@ NEWS.md             changelog
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). MandiPulse
   stores one point inside each district (`inst/extdata/district_points.csv`,
   built by `data-raw/district_points.R`).
+* State outlines for the map: state boundaries by the same
+  [DataMeet India community](https://github.com/datameet/maps),
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), simplified to
+  about 6 km (`inst/extdata/india_outline.csv`, built by
+  `data-raw/india_outline.R`). Boundaries are drawn for orientation only.
+* Government measures: Press Information Bureau releases and other
+  reports, linked one by one in `inst/extdata/policy_events.csv`.
 
 Prices are wholesale, in rupees per quintal (shown per kg in the bulletin);
 arrivals are in tonnes.

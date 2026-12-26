@@ -224,7 +224,8 @@ mp_api_forecast <- function(d, market = NULL) {
     low_rs_kg = round(f$lo / 100, 2),
     high_rs_kg = round(f$hi / 100, 2),
     model = f$model,
-    note = ifelse(is.na(f$note), "", f$note)
+    note = ifelse(is.na(f$note), "", f$note),
+    why = ifelse(is.na(f$why), "", f$why)
   )
 }
 
@@ -310,7 +311,12 @@ mp_api_india <- function(d, commodity = NULL, state = NULL, signal = NULL) {
     direction = x$direction,
     confidence = x$confidence,
     status = x$status,
-    weeks_since_data = x$weeks_since_data
+    weeks_since_data = x$weeks_since_data,
+    norm_source = x$norm_source,
+    data_quality = x$quality_grade,
+    data_quality_score = x$quality_score,
+    lat = x$lat,
+    lon = x$lon
   )
 }
 

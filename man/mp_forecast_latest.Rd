@@ -30,7 +30,11 @@ model per market. Markets not listed use \code{model}.}
 \value{
 One row per market and horizon: \code{series_id}, \code{origin}, \code{h},
 \code{target_week}, \code{model}, \code{forecast}, \code{lo} and \code{hi} (rupees per
-quintal), \code{leader} and \code{note}.
+quintal), \code{leader}, \code{note}, and, for the blend, where its move comes
+from: \code{part_season}, \code{part_normal} (pull toward the past-year level),
+\code{part_momentum} (the market's own 4-week trend), \code{part_leader} (the
+leading market's 4-week trend) and \code{part_constant}, in log points that
+sum to \code{log(forecast / price)}, and \code{why}, the same in one line.
 }
 \description{
 Fits on all data, then forecasts from each market's latest reported

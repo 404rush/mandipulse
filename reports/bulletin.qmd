@@ -50,6 +50,7 @@ alert_record <- read_csv("alert_record")
 live_acc <- read_csv("live_accuracy")
 rain <- read_csv("rain_watch", "week")
 rain_exp <- read_csv("rain_experiment")
+rain_tx <- read_csv("rain_transmission")
 health_file <- "../data/health/status.csv"
 health <- if (file.exists(health_file)) utils::read.csv(health_file, stringsAsFactors = FALSE) else data.frame()
 loo <- read_csv("event_leave_one_out")
@@ -420,18 +421,29 @@ if (nrow(rain) == 0) {
   cat("No rainfall data yet. It starts with the first run of the `rain-update` workflow",
       "(NASA POWER, weekly).\n")
 } else {
+  heat <- "tmax_4w" %in% names(rain) && any(!is.na(rain$tmax_4w))
   cat("Rain over the last four weeks at each producing hub, against the same weeks of",
-      "1991-2020 (NASA POWER). Heavy rain at harvest and a weak monsoon have both preceded",
-      "past price spikes. This is context, not an alert.\n\n")
-  print(knitr::kable(data.frame(
+      paste0("1991-2020 (NASA POWER)",
+             if (heat) ", and the mean daily high with its difference from normal." else "."),
+      "Heavy rain at harvest and a weak monsoon have both come before past price spikes.",
+      "This is context, not an alert.\n\n")
+  tab <- data.frame(
     Hub = safe(rain$place), State = safe(rain$state),
     `Four weeks to` = fmt_date(rain$week + 6),
     `Rain (mm)` = sprintf("%.0f", rain$rain_4w),
     `Normal (mm)` = ifelse(is.na(rain$normal_4w), "", sprintf("%.0f", rain$normal_4w)),
     `Wetter than` = ifelse(is.na(rain$percentile), "", sprintf("%.0f%% of years", 100 * rain$percentile)),
-    Note = ifelse(is.na(rain$flag), "", ifelse(rain$flag == "heavy", "unusually wet", "unusually dry")),
     check.names = FALSE
-  ), align = "llrrrrl"))
+  )
+  if (heat) {
+    tab$`Daily high` <- ifelse(is.na(rain$tmax_4w), "",
+      ifelse(is.na(rain$heat_anomaly), sprintf("%.0f\u00b0C", rain$tmax_4w),
+             sprintf("%.0f\u00b0C (%+.1f)", rain$tmax_4w, rain$heat_anomaly)))
+  }
+  tab$Note <- trimws(paste(
+    ifelse(is.na(rain$flag), "", ifelse(rain$flag == "heavy", "unusually wet", "unusually dry")),
+    if (heat) ifelse(rain$heat_flag %in% "hot", "unusually hot", "") else ""))
+  print(knitr::kable(tab, align = paste0("llrrrr", if (heat) "r", "l")))
   if (nrow(rain_exp) > 0) {
     best <- rain_exp[which.max(rain_exp$skill), ]
     cat("\n**Does rain improve the forecasts?** Adding recent rain anomalies to the blend,",
@@ -439,6 +451,20 @@ if (nrow(rain) == 0) {
         sprintf("%+.1f%% at best (%s, %d weeks ahead, Diebold-Mariano p = %.2f).",
                 -100 * best$skill, best$crop, best$h, best$dm_p),
         "The published forecasts do not use rain unless the gain is clear across crops.\n")
+  }
+  if (nrow(rain_tx) > 0) {
+    hold <- rain_tx[!is.na(rain_tx$q) & rain_tx$q < 0.1, ]
+    name <- function(id) safe(panel$live_market[match(id, panel$series_id)])
+    cat("\n**Rain at one hub, prices elsewhere.** Of", nrow(rain_tx), "tests of rain at a",
+        "producing hub against later price changes at markets of the same crop (2 to 16 weeks,",
+        "2008 onwards),", nrow(hold), "hold after allowing for the number of tests.")
+    if (nrow(hold) > 0) {
+      best <- hold[order(hold$q), ][1, ]
+      cat(" The clearest: rain twice the normal at", name(best$hub), "goes with",
+          tolower(best$commodity), "prices at", name(best$market),
+          sprintf("%+.0f%% (%+.0f%% to %+.0f%%)", best$effect, best$low, best$high),
+          best$lag, "weeks later. This is a past association, not a forecast.\n")
+    } else cat("\n")
   }
 }
 ```

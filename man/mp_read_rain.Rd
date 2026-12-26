@@ -19,7 +19,9 @@ mp_rain_watch(weekly, points = mp_rain_points())
 \value{
 \code{mp_read_rain()}: as \code{\link[=mp_rain_weekly]{mp_rain_weekly()}}. \code{mp_rain_watch()}: one
 row per hub: \code{series_id}, \code{place}, \code{state}, \code{week} (last week of the
-four), \code{rain_4w}, \code{normal_4w}, \code{percentile} and \code{flag}.
+four), \code{rain_4w}, \code{normal_4w}, \code{percentile} and \code{flag}, and the same
+four weeks' heat from \code{\link[=mp_heat_anomaly]{mp_heat_anomaly()}}: \code{tmax_4w},
+\code{tmax_normal_4w}, \code{heat_anomaly}, \code{hot_days_4w} and \code{heat_flag}.
 }
 \description{
 \code{mp_read_rain()} reads \code{data/rain/weekly.csv} (written by

@@ -68,11 +68,21 @@ list(
   tar_target(india_shocks, mp_detect_shocks(india_weekly, min_weeks = 104,
                                             profiles = india_profiles)),
   # Each market placed at a point in its district, for distances.
-  tar_target(india_latest, mp_locate_markets(mp_india_latest(india_shocks, india$info))),
+  # How far to trust each market's reporting over the last year.
+  tar_target(india_quality, mp_quality_score(india_weekly, india$info, data_quality)),
+  tar_target(india_latest, {
+    l <- mp_locate_markets(mp_india_latest(india_shocks, india$info))
+    k <- match(l$series_id, india_quality$series_id)
+    l$quality_score <- india_quality$score[k]
+    l$quality_grade <- india_quality$grade[k]
+    l
+  }),
   tar_target(india_states, mp_india_states(india_latest)),
 
   # Spillovers between markets, and the markets a current shock may reach
   tar_target(spillovers, mp_spillovers(weekly_prices, panel)),
+  # The same links refitted on rolling 6-year windows: which keep coming back?
+  tar_target(spillover_stability, mp_spillover_stability(weekly_prices, panel)),
   tar_target(ripple_watch, mp_ripple_watch(latest_prices, spillovers)),
 
   # Forecasts: walk-forward backtest (about 40 s), then accuracy on
@@ -101,6 +111,7 @@ list(
   tar_target(rain_weekly, mp_read_rain("data/rain"), cue = always),
   tar_target(rain_watch, mp_rain_watch(rain_weekly)),
   tar_target(rain_experiment, mp_rain_experiment(backtest, rain_weekly, panel)),
+  tar_target(rain_transmission, mp_rain_transmission(weekly_prices, rain_weekly, panel)),
 
   # How often past alerts held, from the real-time history
   tar_target(alert_record, mp_alert_record(price_shocks_rt, panel)),
@@ -149,10 +160,12 @@ list(
       forecast_breakdown = forecast_breakdown,
       alert_record = alert_record,
       live_accuracy = live_accuracy,
+      spillover_stability = spillover_stability,
       forecast_record = forecast_record,
       calibration = calibration,
       rain_watch = rain_watch,
       rain_experiment = rain_experiment,
+      rain_transmission = rain_transmission,
       forecasts = forecasts,
       coverage = coverage,
       data_quality = data_quality

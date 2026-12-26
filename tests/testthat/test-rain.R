@@ -17,6 +17,10 @@ test_that("NASA POWER responses are parsed, with -999 as missing", {
   d <- mandipulse:::parse_power(json)
   expect_equal(d$date, as.Date(c("2026-01-05", "2026-01-06", "2026-01-07", "2026-01-08")))
   expect_equal(d$rain_mm, c(0, 2.5, NA, 12.1))
+  expect_equal(d$tmax_c, c(31.2, 30.4, NA, 41.0))
+  # An older response with rain only still parses, with no daily highs.
+  old <- '{"properties":{"parameter":{"PRECTOTCORR":{"20260105":1.0}}}}'
+  expect_true(is.na(mandipulse:::parse_power(old)$tmax_c))
   expect_error(mandipulse:::parse_power('{"properties":{"parameter":{}}}'), "no PRECTOTCORR")
 })
 
@@ -31,7 +35,8 @@ test_that("the request asks for rainfall at the right point and dates", {
     .package = "httr2"
   )
   d <- mp_power_rain(20.15, 74.233, "2026-01-05", "2026-01-08")
-  expect_match(seen, "parameters=PRECTOTCORR", fixed = TRUE)
+  expect_match(seen, "PRECTOTCORR", fixed = TRUE)
+  expect_match(seen, "T2M_MAX", fixed = TRUE)
   expect_match(seen, "start=20260105", fixed = TRUE)
   expect_match(seen, "end=20260108", fixed = TRUE)
   expect_match(seen, "latitude=20.15", fixed = TRUE)
@@ -60,6 +65,39 @@ test_that("weekly totals start on Monday and need a full week", {
   expect_equal(w$week, as.Date(c("2026-01-05", "2026-01-12")))
   expect_equal(w$rain_mm, c(7, NA))
   expect_equal(w$days, c(7L, 3L))
+  expect_true(all(is.na(w$tmax_c)))
+  daily$tmax_c <- c(38, 39, 40, 41, 42, 30, 30, 50, 50, 50)
+  w <- mp_rain_weekly(daily)
+  expect_equal(w$tmax_c, c(mean(c(38, 39, 40, 41, 42, 30, 30)), NA))
+  expect_equal(w$hot_days[1], 3L)
+})
+
+test_that("heat anomalies compare with earlier years and flag hot spells", {
+  d <- fake_rain(hubs = "onion_lasalgaon", start = "2001-01-01", end = "2024-12-31")
+  set.seed(3)
+  d$tmax_c <- 32 + 6 * sin(2 * pi * as.integer(format(d$date, "%j")) / 365) + stats::rnorm(nrow(d), 0, 1)
+  hot <- d$date >= as.Date("2024-05-01") & d$date <= as.Date("2024-05-31")
+  d$tmax_c[hot] <- d$tmax_c[hot] + 6
+  w <- mp_rain_weekly(d)
+  h <- mp_heat_anomaly(w, k = 4, base_years = 2001:2020)
+  expect_true(all(is.na(h$normal_k[h$week < as.Date("2005-01-01")])))
+  may <- h[h$week == as.Date("2024-05-27"), ]
+  expect_equal(may$flag, "hot")
+  expect_gt(may$anomaly, 4)
+  expect_lt(abs(stats::median(h$anomaly[format(h$week, "%Y") == "2015"], na.rm = TRUE)), 1)
+  # Changing a later year leaves earlier anomalies alone.
+  w2 <- w
+  late <- w2$week >= as.Date("2016-01-01")
+  w2$tmax_c[late] <- w2$tmax_c[late] + 10
+  h2 <- mp_heat_anomaly(w2, k = 4, base_years = 2001:2020)
+  early <- h$week < as.Date("2016-01-01")
+  expect_equal(h$anomaly[early], h2$anomaly[early])
+  # No temperature, no rows.
+  w$tmax_c <- NA_real_
+  expect_equal(nrow(mp_heat_anomaly(w)), 0)
+  # The watch carries the heat columns.
+  r <- mp_rain_watch(mp_rain_weekly(d))
+  expect_true(all(c("tmax_4w", "heat_anomaly", "hot_days_4w", "heat_flag") %in% names(r)))
 })
 
 test_that("anomalies use only earlier base years and flag heavy rain", {
@@ -109,6 +147,7 @@ test_that("the experiment finds a planted rain effect and none in noise", {
   expect_equal(nrow(r), 2)
   expect_true(all(r$skill > 0.2))
   expect_true(all(r$dm_p < 0.01))
+  expect_true(all(is.na(r$coef_heat)))   # no temperature in these data
   bt$pred <- bt$pred_noise
   r0 <- mp_rain_experiment(bt, w, panel, train_end = "2015-12-31", test_start = "2016-01-01")
   expect_true(all(abs(r0$skill) < 0.05))

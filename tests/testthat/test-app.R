@@ -28,6 +28,8 @@ test_that("every dashboard output renders from real-shaped data", {
     expect_false(grepl(" .", gsub("<[^>]+>", "", rip), fixed = TRUE))
 
     expect_true(nzchar(output$network$src))
+    session$setInputs(net_stable = FALSE)
+    expect_true(nzchar(output$network$src))
     expect_true(nzchar(output$market_plot$src))
     expect_match(output$market_latest, "Week of")
     expect_match(output$market_forecast, "80% range")
@@ -112,6 +114,8 @@ test_that("the All India page lists flagged markets and filters by state", {
 
     session$setInputs(india_state = "All states", india_flagged = FALSE)
     expect_match(output$india_markets, "Bengaluru APMC")
+    expect_match(output$india_markets, "<th[^>]*> *Data *</th>")   # quality grade column
+    expect_true(nzchar(output$india_map$src))
   })
 })
 

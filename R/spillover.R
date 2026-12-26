@@ -193,3 +193,96 @@ empty_spillovers <- function() {
     granger_q_a_to_b = numeric(), granger_q_b_to_a = numeric(), leader = character()
   )
 }
+
+#' Do the spillover links hold over time?
+#'
+#' Refits [mp_spillovers()] on rolling windows (`window` years long,
+#' starting every `step` years from `start`) and, for each pair of markets
+#' and each direction, counts the windows in which the Granger test found
+#' a link (adjusted p-value below `alpha`). A link is **stable** if it shows
+#' in at least `min_share` of the windows, including the latest one.
+#' Links found once on the whole history can come from a single period;
+#' this keeps only the ones that keep coming back.
+#'
+#' @param weekly Output of [mp_weekly_series()].
+#' @param panel Output of [mp_load_panel()].
+#' @param start First window start.
+#' @param window,step Window length and step, in years.
+#' @param alpha Significance level for a link in one window.
+#' @param min_share Share of windows a stable link needs.
+#' @return One row per commodity, `from` and `to` market: `windows`,
+#'   `windows_linked`, `share`, `in_latest`, `pass_through_median`,
+#'   `pass_through_low`, `pass_through_high` (range over the windows with a
+#'   link) and `stable`. Attribute `windows` lists the windows used.
+#' @export
+mp_spillover_stability <- function(weekly, panel, start = "2008-01-01", window = 6, step = 2,
+                                   alpha = 0.05, min_share = 2 / 3) {
+  last <- max(weekly$week)
+  from <- as.Date(start)
+  starts <- seq(from, last, by = paste(step, "years"))
+  ends <- starts + round(365.25 * window) - 1
+  keep <- ends <= last + 365
+  starts <- starts[keep]
+  ends <- pmin(ends[keep], last)
+  starts <- starts[as.numeric(ends - starts) >= 365.25 * window * 0.8]
+  ends <- ends[seq_along(starts)]
+  if (length(starts) == 0) stop("Too little history for one window.", call. = FALSE)
+  runs <- lapply(seq_along(starts), function(i) {
+    s <- mp_spillovers(weekly, panel, since = starts[i], until = ends[i])
+    if (nrow(s) == 0) return(NULL)
+    both <- rbind(
+      data.frame(commodity = s$commodity, from = s$market_a, to = s$market_b,
+                 q = s$granger_q_a_to_b, pass = s$pass_through_a_to_b),
+      data.frame(commodity = s$commodity, from = s$market_b, to = s$market_a,
+                 q = s$granger_q_b_to_a, pass = s$pass_through_b_to_a)
+    )
+    both$window <- i
+    both
+  })
+  r <- do.call(rbind, runs)
+  r$linked <- !is.na(r$q) & r$q < alpha
+  latest <- max(r$window)
+  out <- r |>
+    dplyr::group_by(.data$commodity, .data$from, .data$to) |>
+    dplyr::summarise(
+      windows = dplyr::n(),
+      windows_linked = sum(.data$linked),
+      in_latest = any(.data$linked & .data$window == latest),
+      pass_through_median = linked_stat(.data$pass, .data$linked, stats::median),
+      pass_through_low = linked_stat(.data$pass, .data$linked, min),
+      pass_through_high = linked_stat(.data$pass, .data$linked, max),
+      .groups = "drop"
+    )
+  out$share <- out$windows_linked / out$windows
+  out$stable <- out$share >= min_share & out$in_latest
+  out <- out[c("commodity", "from", "to", "windows", "windows_linked", "share", "in_latest",
+               "pass_through_median", "pass_through_low", "pass_through_high", "stable")]
+  attr(out, "windows") <- data.frame(window = seq_along(starts), from = starts, to = ends)
+  out[order(out$commodity, -out$share), ]
+}
+
+# A summary of `x` over the linked windows, or NA if none has a value.
+linked_stat <- function(x, linked, f) {
+  v <- x[linked & !is.na(x)]
+  if (length(v) == 0) NA_real_ else f(v)
+}
+
+#' Keep only the links that hold over time
+#'
+#' Relabels the `leader` column of [mp_spillovers()] output so that a link
+#' counts only if [mp_spillover_stability()] calls it stable in that
+#' direction: a two-way link with one stable direction becomes one-way, and
+#' a link with no stable direction becomes `"none"`.
+#'
+#' @param spillovers Output of [mp_spillovers()].
+#' @param stability Output of [mp_spillover_stability()].
+#' @return `spillovers` with `leader` relabelled.
+#' @export
+mp_stable_spillovers <- function(spillovers, stability) {
+  ok <- paste(stability$from, stability$to)[stability$stable %in% TRUE]
+  ab <- paste(spillovers$market_a, spillovers$market_b) %in% ok
+  ba <- paste(spillovers$market_b, spillovers$market_a) %in% ok
+  spillovers$leader <- ifelse(ab & ba, "two-way",
+                       ifelse(ab, spillovers$market_a, ifelse(ba, spillovers$market_b, "none")))
+  spillovers
+}

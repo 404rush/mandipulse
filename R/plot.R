@@ -15,10 +15,12 @@
 #' @param caption Text under the chart (sources and credits).
 #' @param series Optional series IDs, to draw only some markets.
 #' @param forecasts Optional output of [mp_forecast_latest()].
+#' @param events Optional output of [mp_policy_events()]: government
+#'   measures for this crop inside the window are drawn as dotted lines.
 #' @return A ggplot object, or `NULL` if there is nothing to draw.
 #' @export
 mp_plot_shocks <- function(shocks, panel, commodity, weeks = 104, caption = NULL,
-                           series = NULL, forecasts = NULL) {
+                           series = NULL, forecasts = NULL, events = NULL) {
   rlang::check_installed("ggplot2")
   ids <- panel$series_id[panel$commodity == commodity]
   if (!is.null(series)) ids <- intersect(ids, series)
@@ -104,6 +106,17 @@ mp_plot_shocks <- function(shocks, panel, commodity, weeks = 104, caption = NULL
                           shape = 21, fill = "white", colour = "#257de0", size = 1.9, stroke = 0.8) +
       ggplot2::labs(subtitle = "Hollow points: forecasts for the coming weeks, with their 80% ranges") +
       ggplot2::theme(plot.subtitle = ggplot2::element_text(size = 9, colour = "#666666"))
+  }
+  if (!is.null(events) && nrow(events) > 0) {
+    ev <- events[events$commodity == commodity & events$date >= min(d$week) & events$date <= end + 28, ]
+    if (nrow(ev) > 0) {
+      ev$short <- policy_label(ev$type)
+      p <- p +
+        ggplot2::geom_vline(data = ev, ggplot2::aes(xintercept = .data$date),
+                            colour = "#7a7a7a", linetype = "dotted", linewidth = 0.4) +
+        ggplot2::geom_text(data = ev, ggplot2::aes(x = .data$date, y = Inf, label = .data$short),
+                           angle = 90, hjust = 1.05, vjust = -0.4, size = 2.6, colour = "#555555")
+    }
   }
   if (length(ids) == 1) {
     # One market: zoom to its prices and forecasts. After a long data gap the
@@ -283,4 +296,74 @@ trim_image <- function(img, threshold = 0.95) {
   cols <- which(colSums(ink) > 0)
   if (length(rows) == 0 || length(cols) == 0) return(img)
   img[min(rows):max(rows), min(cols):max(cols), , drop = FALSE]
+}
+
+#' Map of India: how far each market's price is from normal
+#'
+#' Each market is a dot at its district point ([mp_locate_markets()]),
+#' coloured by how far its latest price is from its seasonal norm: blue
+#' below, grey near normal, red above (capped at 50% either way). Markets on
+#' alert have a dark ring. Only markets with a norm and a report in the
+#' last `max_age` weeks are drawn. The state outlines come from DataMeet's
+#' state boundaries (CC BY 4.0), simplified to about 6 km.
+#'
+#' @param india All-India latest prices with locations ([mp_india_latest()]
+#'   then [mp_locate_markets()]).
+#' @param commodity Crop.
+#' @param max_age Oldest report to show, in weeks.
+#' @return A ggplot object, or `NULL` if no market can be drawn.
+#' @export
+mp_plot_india <- function(india, commodity, max_age = 2) {
+  x <- india[india$commodity %in% commodity & !is.na(india$lat) & !is.na(india$pct_vs_norm) &
+               india$weeks_since_data %in% seq.int(0L, as.integer(max_age)), ]
+  if (nrow(x) == 0) return(NULL)
+  outline <- utils::read.csv(system.file("extdata", "india_outline.csv", package = "mandipulse"))
+  x <- x[order(abs(x$pct_vs_norm)), ]
+  x$alert <- x$signal %in% "alert"
+  ggplot2::ggplot() +
+    ggplot2::geom_polygon(data = outline, ggplot2::aes(.data$lon, .data$lat, group = .data$piece),
+                          fill = "#f4f4f4", colour = "#bdbdbd", linewidth = 0.25) +
+    ggplot2::geom_point(data = x, ggplot2::aes(.data$lon, .data$lat, colour = .data$pct_vs_norm),
+                        size = 1.8, alpha = 0.9) +
+    ggplot2::geom_point(data = x[x$alert, ], ggplot2::aes(.data$lon, .data$lat),
+                        shape = 21, size = 3, stroke = 0.6, colour = "#222222", fill = NA) +
+    ggplot2::scale_colour_gradient2(
+      low = "#2166ac", mid = "#d9d9d9", high = "#b2182b", midpoint = 0,
+      limits = c(-0.5, 0.5), oob = function(v, range) pmin(pmax(v, range[1]), range[2]),
+      labels = function(v) sprintf("%+.0f%%", 100 * v), name = "vs normal"
+    ) +
+    ggplot2::coord_quickmap(xlim = c(68, 97.5), ylim = c(6.5, 37.5)) +
+    ggplot2::labs(title = paste0(commodity, ": price against normal, latest week"),
+                  subtitle = sprintf("%d markets (markets in one district share a dot); ringed: on alert",
+                                     nrow(x))) +
+    ggplot2::theme_void(base_size = 11) +
+    ggplot2::theme(plot.subtitle = ggplot2::element_text(size = 9, colour = "#666666"),
+                   legend.position = "right")
+}
+
+#' Government measures that moved tomato, onion and potato prices
+#'
+#' A list of export bans, export duties, minimum export prices, stock
+#' limits and subsidised sales since 2019, each with its date and a link to
+#' its source (mostly Press Information Bureau releases), kept in
+#' `inst/extdata/policy_events.csv`. Only measures with an official or
+#' clearly reported date are listed.
+#'
+#' @param path CSV with `date`, `commodity`, `type`, `description` and
+#'   `source`.
+#' @return A tibble, oldest first.
+#' @export
+mp_policy_events <- function(path = system.file("extdata", "policy_events.csv", package = "mandipulse")) {
+  ev <- tibble::as_tibble(utils::read.csv(path, stringsAsFactors = FALSE))
+  ev$date <- as.Date(ev$date)
+  ev[order(ev$date), ]
+}
+
+policy_label <- function(type) {
+  labels <- c(export_ban = "Export ban", export_ban_lifted = "Ban lifted",
+              export_duty = "Export duty", export_duty_removed = "Duty removed",
+              minimum_export_price = "Min. export price", stock_limit = "Stock limits",
+              retail_sale = "Subsidised sales")
+  out <- unname(labels[type])
+  ifelse(is.na(out), type, out)
 }

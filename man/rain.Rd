@@ -59,12 +59,14 @@ mp_rain_anomaly(weekly, k = 4, base_years = 1991:2020)
 week's own year are used, so an anomaly never looks ahead.}
 }
 \value{
-\code{mp_power_rain()}: \code{date} and \code{rain_mm} (missing days are \code{NA}).
+\code{mp_power_rain()}: \code{date}, \code{rain_mm} and \code{tmax_c} (missing days
+are \code{NA}).
 
-\code{mp_fetch_rain()}: \code{series_id}, \code{date}, \code{rain_mm}.
+\code{mp_fetch_rain()}: \code{series_id}, \code{date}, \code{rain_mm}, \code{tmax_c}.
 
 \code{mp_rain_weekly()}: \code{series_id}, \code{week} (Monday), \code{rain_mm}
-(total) and \code{days}.
+(total), \code{days}, \code{tmax_c} (mean of the daily highs) and \code{hot_days}
+(days at 40 deg C or more).
 
 \code{mp_rain_anomaly()}: \code{series_id}, \code{week}, \code{rain_k} (mm over the
 last \code{k} weeks), \code{normal_k} (median of the same \code{k} weeks in the base
@@ -80,7 +82,9 @@ spoils tomato and onion in the field, and a weak monsoon cuts the next
 crop. MandiPulse keeps weekly rainfall at the eight producing hubs of the
 panel (\code{inst/extdata/rain_points.csv}, town centres, approximate to about
 0.01 degree), from NASA POWER's free daily API (no key; precipitation
-\code{PRECTOTCORR}, mm a day, a few days behind real time).
+\code{PRECTOTCORR}, mm a day, a few days behind real time). Since 1.7.0 the
+same requests also bring the day's highest temperature (\code{T2M_MAX}, deg C),
+for heat at the hubs (\code{\link[=mp_heat_anomaly]{mp_heat_anomaly()}}).
 }
 \details{
 \itemize{
