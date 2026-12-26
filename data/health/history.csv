@@ -4,3 +4,8 @@
 "weekly_analysis",TRUE,"2026-12-21","Newest 2026-12-21, 4 days old (limit 14)","2026-12-25"
 "live_log",TRUE,"2026-12-25","Newest 2026-12-25, 0 days old (limit 14)","2026-12-25"
 "bulletin",TRUE,"200","HTTP 200 from https://404rush.github.io/mandipulse/","2026-12-25"
+"daily_fetch",TRUE,"2026-12-26","Newest 2026-12-26, 0 days old (limit 3)","2026-12-26"
+"history_backfill",TRUE,"2026-12-25","Newest 2026-12-25, 1 days old (limit 4)","2026-12-26"
+"weekly_analysis",TRUE,"2026-12-21","Newest 2026-12-21, 5 days old (limit 14)","2026-12-26"
+"live_log",TRUE,"2026-12-25","Newest 2026-12-25, 1 days old (limit 14)","2026-12-26"
+"bulletin",TRUE,"200","HTTP 200 from https://404rush.github.io/mandipulse/","2026-12-26"
