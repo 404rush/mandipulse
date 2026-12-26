@@ -35,6 +35,7 @@ an interactive Shiny dashboard and a REST API, packaged in one Docker image.
 | 7 | Launch polish: impossible prices filtered, stale readings and arrivals hidden, tidier names and text, phone layout, Docker version tags | Done (1.3.0) |
 | 8 | Data quality: repeated prices left out of the all-India screen, a public list of every dropped record | Done (1.4.0) |
 | 9 | Closing known gaps: borrowed seasonal norms for short-history markets, daily health check, a reproduction workflow, rainfall at the producing hubs, a clear wholesale-only scope | Done (1.5.0) |
+| 10 | Net price at nearby mandis; an accuracy page with range calibration and the live forecast record | Done (1.6.0) |
 
 Every change is listed in [NEWS.md](NEWS.md), the changelog. Ideas accepted for later
 versions, and the ones turned down, are in [ROADMAP.md](ROADMAP.md).
@@ -517,11 +518,40 @@ fails, the step is marked failed in the Actions log.
 ![The market explorer: Lasalgaon onion against its normal range, with forecasts](man/figures/dashboard-explorer.png)
 
 The **dashboard** (`mp_app()`, built with Shiny and bslib) is live at
-<https://404rush.shinyapps.io/mandipulse/> and has five pages:
+<https://404rush.shinyapps.io/mandipulse/> and has seven pages:
 this week's signals by crop, with ripple watch and a diagram of which
 markets lead which; a market explorer with forecasts; all of India by state
-and market; all forecasts with their measured accuracy; and method and
-credits.
+and market; all forecasts; accuracy; net price at nearby mandis; and method
+and credits.
+
+**Accuracy.** How often the 80% ranges held the outcome on 2019 onwards, by
+crop and horizon, in ordinary weeks and in documented crisis weeks, with
+the misses split into below and above the range (`mp_calibration()`). In
+ordinary weeks the ranges hold 80% of outcomes, as they should; in crisis
+weeks 56% to 61%, and most misses there are above the range. The page also
+lists accuracy by market, and every forecast in the live log with what
+happened (`mp_forecast_record()`): the actual price, the error, whether the
+range held it, and the error of "no change".
+
+**Net price.** A seller picks the nearest mandi and enters their own costs:
+transport per quintal per 100 km, commission, market fees and weight lost
+on the way. Every cost starts at zero, because MandiPulse does not know
+them. For each mandi with a report in the last two weeks within the chosen
+distance, the page shows the latest price, the costs and what the seller
+would keep (`mp_net_prices()`):
+
+```
+kept = price x (1 - loss) x (1 - commission - fees) - transport x km / 100
+```
+
+For the 13 panel mandis it also shows the forecast range 2 to 4 weeks ahead,
+net of the same costs. Each all-India market is placed at a point inside
+its district, from 2011 Census district boundaries (`mp_locate_markets()`;
+districts created or renamed since 2011 map to the district they came
+from, in `inst/extdata/district_aliases.csv`); on the data of 25 December
+2026 all 2,961 listed markets were placed. Distances are straight lines
+between those points, so road distances are longer. Modal prices mix
+grades, so a higher price elsewhere may be for better produce.
 
 The **API** (`mp_api()`, built with plumber) serves the same results as
 JSON, with interactive documentation at `/__docs__/`:
@@ -537,6 +567,8 @@ JSON, with interactive documentation at `/__docs__/`:
 | `GET /leaders?commodity=tomato` | Which markets lead which |
 | `GET /india?commodity=onion&state=Maharashtra&signal=flagged` | Every market in India with a current reading (`signal`: alert, watch, normal or flagged) |
 | `GET /india/states?commodity=onion` | Alerts and watches per state |
+| `GET /record?market=onion_azadpur` | Every published forecast, and how it turned out |
+| `GET /calibration?commodity=tomato` | Backtest error and 80%-range coverage, in ordinary and crisis weeks (`commodity=all` for all crops together) |
 
 ```sh
 curl "http://localhost:8000/forecast?market=tomato_azadpur"
@@ -559,7 +591,7 @@ With Docker (the image is built, smoke-tested and published by the
 
 ```sh
 docker run -p 3838:3838 ghcr.io/404rush/mandipulse        # dashboard: http://localhost:3838
-# pin a release instead of the latest build: ghcr.io/404rush/mandipulse:1.4.0
+# pin a release instead of the latest build: ghcr.io/404rush/mandipulse:1.6.0
 docker run -p 8000:8000 ghcr.io/404rush/mandipulse api    # API: http://localhost:8000/__docs__/
 docker compose up                                         # both
 ```
@@ -679,6 +711,9 @@ R/                  package functions
   panel.R             market panel and name-to-ID matching
   series.R            stitching sources into weekly series
   shocks.R            seasonal norms (own or borrowed), z-scores, signals
+  places.R            district locations of markets, distances
+  netprice.R          net price at nearby mandis
+  accuracy.R          range calibration, the forecast record
   rain.R              rainfall at the producing hubs, rain experiment
   health.R            health check of data and pages
   spillover.R         who leads whom, ripple watch
@@ -696,6 +731,7 @@ scripts/            history downloads, Telegram alerts, rain update,
                     health check, reproduction
 reports/            Quarto bulletin
 inst/app/www/       dashboard assets
+data-raw/           how the district points file was built
 Dockerfile docker/  container image and its entrypoint
 data/raw/           daily snapshots, one folder per arrival date
 data/history/       CEDA history for the panel
@@ -722,6 +758,15 @@ NEWS.md             changelog
 * "CEDA Agri Market Data (CEDA-AMD)". Centre for Economic Data & Analysis,
   Ashoka University, <https://ceda.ashoka.edu.in/agmarknet>. Free for
   non-commercial use. CEDA does not endorse this project.
+* Rainfall: NASA POWER, <https://power.larc.nasa.gov>, from the NASA
+  Langley Research Center POWER Project, funded through the NASA Earth
+  Science Directorate Applied Science Program.
+* District locations:
+  [2011 Census district boundaries](https://github.com/datameet/maps) by
+  the [DataMeet India community](http://datameet.org/),
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). MandiPulse
+  stores one point inside each district (`inst/extdata/district_points.csv`,
+  built by `data-raw/district_points.R`).
 
 Prices are wholesale, in rupees per quintal (shown per kg in the bulletin);
 arrivals are in tonnes.

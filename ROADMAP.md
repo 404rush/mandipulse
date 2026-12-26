@@ -2,7 +2,6 @@
 
 Ideas accepted for later versions (26 December 2026), with what each
 needs. Nothing here is built yet unless it says so.
-When an item ships, move it to `NEWS.md` and delete it here.
 
 ## Design rule
 
@@ -14,11 +13,8 @@ against what happened (see the live log).
 
 | # | Item | What it does | Needs | Notes |
 |---|---|---|---|---|
-| 1 | Net price at nearby mandis | For a crop and a starting place, list nearby mandis with the latest price, the 1 to 4 week forecast range, and that price minus costs the user enters (transport per km, commission %, fees, expected weight loss %) | Coordinates for each mandi (the India Data Portal copy of Agmarknet lists latitude and longitude per market; licence `[TO CONFIRM]`), or district centres as a fallback | Covers both selling help and price gaps between mandis. No default costs are invented. Modal prices mix varieties and grades, so a price gap is not a margin; say so on the page. Weekly data only: no 7-day daily forecast |
 | 2 | Hindi alerts | The Telegram alert in Hindi, as a second channel or a bilingual message | Every template checked in Hindi before use | Example: "Azadpur mandi mein pyaaz ke daam saamanya se 18% zyada hain." Other languages later |
-| 3 | Store or sell, for onion and potato | User enters storage fee, monthly loss %, interest rate and selling costs; the page shows the forecast range at 1 to 4 weeks against selling now, net of those costs | Item 1's cost inputs; the forecast intervals | Storage decisions run for months, the forecast for 4 weeks: say so. Pair it with a backtest: how a simple "hold if the forecast beats costs" rule would have done since 2019, labelled as a simulation |
-| 4 | Forecast record page | Every logged forecast with its actual price, error, whether it fell in the 80% range, and the "no change" error, searchable by market | `data/log/forecasts.csv` and `mp_score_log()` (both exist since 1.2.0) | Mostly exists; this makes each record visible in the dashboard and API |
-| 5 | Accuracy and calibration view | One dashboard tab: error and 80%-range coverage by crop, market, horizon and season, and in crisis weeks against ordinary weeks | Existing tables: `forecast_accuracy`, `forecast_accuracy_by_market`, `forecast_breakdown` | Per-crop and per-market accuracy already exist in the data; they are not on the dashboard yet |
+| 3 | Store or sell, for onion and potato | User enters storage fee, monthly loss %, interest rate and selling costs; the page shows the forecast range at 1 to 4 weeks against selling now, net of those costs | The net-price cost inputs and the forecast ranges | Storage decisions run for months, the forecast for 4 weeks: say so. Pair it with a backtest: how a simple "hold if the forecast beats costs" rule would have done since 2019, labelled as a simulation |
 
 ## Later (more work)
 
@@ -30,7 +26,7 @@ against what happened (see the live log).
 | 9 | Why the forecast moved | One line per forecast: how much comes from the pull back toward normal and how much from the leading market | The ripple model's parts |
 | 10 | Policy events | A sourced list of export bans, minimum export prices, stock limits and buffer releases for tomato, onion and potato, marked on the charts | Manual entries from PIB and ministry notices, each with its source |
 | 11 | Market network over time | The spillover network refitted on rolling windows, showing only links that hold across periods, with their uncertainty | `mp_spillovers()` and `mp_plot_network()` (exist) |
-| 12 | Map of India | Markets on a map, coloured by how far their price is from normal | Item 1's coordinates; `leaflet` (free) |
+| 12 | Map of India | Markets on a map, coloured by how far their price is from normal | The district points (since 1.6.0); `leaflet` (free) |
 | 13 | Rain to distant markets | How rain at producing hubs shows up in city prices, and with what delay | A year or more of the 1.5.0 rain data |
 
 ## Needs users or a new data source

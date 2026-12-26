@@ -28,6 +28,8 @@ documentation is at \verb{/__docs__/}.
    \verb{GET /leaders?commodity=} \tab Which markets lead which \cr
    \verb{GET /india?commodity=&state=&signal=} \tab Every market in India with a current reading \cr
    \verb{GET /india/states?commodity=} \tab Watches and alerts per state \cr
+   \verb{GET /record?market=} \tab Every published forecast, and how it turned out \cr
+   \verb{GET /calibration?commodity=} \tab Backtest error and 80\%-range coverage, ordinary and crisis weeks \cr
 }
 
 

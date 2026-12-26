@@ -101,6 +101,45 @@ mp_app_ui <- function() {
            shiny::tableOutput("accuracy"))
     ),
     bslib::nav_panel(
+      "Accuracy",
+      card("Are the 80% ranges right?",
+           shiny::p(class = "mp-muted",
+                    "Backtest forecasts from 2019 on, made with only the data of their time. A",
+                    "good 80% range holds about 80% of outcomes, with misses split evenly below",
+                    "and above. Crisis weeks are those inside a documented price crisis."),
+           shiny::radioButtons("acc_crop", NULL, c("All", "Onion", "Tomato", "Potato"), inline = TRUE),
+           shiny::tableOutput("acc_calibration")),
+      card("Accuracy by market",
+           shiny::radioButtons("acc_h", "Weeks ahead", 1:4, selected = 2, inline = TRUE),
+           shiny::tableOutput("acc_markets")),
+      card("Live record: every published forecast",
+           shiny::p(class = "mp-muted",
+                    "Each forecast is logged when it is published and never changed. Once its",
+                    "week has a real price, it is scored here against what happened and",
+                    "against \"no change\"."),
+           shiny::tableOutput("acc_live"),
+           shiny::selectInput("acc_market", "Market", "All markets"),
+           shiny::tableOutput("acc_record"))
+    ),
+    bslib::nav_panel(
+      "Net price",
+      bslib::layout_sidebar(
+        sidebar = bslib::sidebar(
+          width = 300,
+          shiny::selectInput("np_crop", "Crop", c("Onion", "Tomato", "Potato")),
+          shiny::selectizeInput("np_from", "Your nearest mandi", choices = NULL),
+          shiny::sliderInput("np_km", "Furthest mandi (km, straight line)", 25, 1000, 300, step = 25),
+          shiny::numericInput("np_transport", "Transport (\u20b9 per quintal per 100 km)", 0, min = 0),
+          shiny::numericInput("np_commission", "Commission (%)", 0, min = 0, max = 50, step = 0.5),
+          shiny::numericInput("np_fees", "Market fees and other charges (%)", 0, min = 0, max = 50, step = 0.5),
+          shiny::numericInput("np_loss", "Weight lost on the way (%)", 0, min = 0, max = 50, step = 0.5),
+          shiny::radioButtons("np_h", "Forecast for panel mandis", c("2 weeks" = 2, "3 weeks" = 3, "4 weeks" = 4),
+                              inline = TRUE)
+        ),
+        card("What you would keep per quintal", shiny::uiOutput("np_note"), shiny::tableOutput("np_table"))
+      )
+    ),
+    bslib::nav_panel(
       "About",
       card(
         "How it works",
@@ -411,6 +450,112 @@ mp_app_server <- function(source = mp_data_source(), ttl = 3600) {
         } else rep("own", nrow(x)),
         check.names = FALSE
       )
+    })
+
+    # ---- Accuracy ----------------------------------------------------------
+    share <- function(x) ifelse(is.na(x), "", sprintf("%.0f%%", 100 * x))
+    err <- function(x) ifelse(is.na(x), "", sprintf("%.1f%%", 100 * x))
+
+    output$acc_calibration <- shiny::renderTable({
+      cal <- d()$calibration
+      cal <- cal[cal$commodity %in% (input$acc_crop %||% "All"), ]
+      shiny::validate(shiny::need(nrow(cal) > 0, "No calibration figures yet."))
+      cal <- cal[order(cal$h, match(cal$weeks, c("All", "Ordinary", "Crisis"))), ]
+      data.frame(`Weeks ahead` = cal$h, Weeks = cal$weeks, Forecasts = cal$n,
+                 `Typical error` = err(cal$mape), `In 80% range` = share(cal$coverage),
+                 `Below range` = share(cal$below), `Above range` = share(cal$above),
+                 check.names = FALSE)
+    })
+
+    output$acc_markets <- shiny::renderTable({
+      a <- d()$accuracy_by_market
+      a <- a[a$model %in% "blend" & a$h %in% as.integer(input$acc_h %||% 2), ]
+      shiny::validate(shiny::need(nrow(a) > 0, "No market figures yet."))
+      a <- a[order(a$mape), ]
+      data.frame(Market = name_of(a$series_id), Crop = tools::toTitleCase(sub("_.*", "", a$series_id)),
+                 Forecasts = a$n, `Typical error` = err(a$mape),
+                 `Better than "no change" by` = err(a$skill), `In 80% range` = share(a$coverage),
+                 check.names = FALSE)
+    })
+
+    output$acc_live <- shiny::renderTable({
+      l <- d()$live_accuracy
+      shiny::validate(shiny::need(nrow(l) > 0, "The live record starts with the first logged week."))
+      data.frame(`Weeks ahead` = l$h, Logged = l$logged, Scored = l$scored,
+                 `Typical error` = err(l$mape), `"No change" error` = err(l$mape_naive),
+                 `In 80% range` = share(l$coverage), check.names = FALSE)
+    })
+
+    shiny::observe({
+      ids <- sort(unique(d()$record$series_id))
+      shiny::updateSelectInput(session, "acc_market",
+                               choices = c("All markets" = "All markets", stats::setNames(ids, name_of(ids))))
+    })
+
+    output$acc_record <- shiny::renderTable({
+      r <- d()$record
+      if (!identical(input$acc_market %||% "All markets", "All markets")) {
+        r <- r[r$series_id %in% input$acc_market, ]
+      }
+      shiny::validate(shiny::need(nrow(r) > 0, "No logged forecasts yet."))
+      r <- utils::head(r[order(r$target_week, decreasing = TRUE), ], 60)
+      data.frame(`Week` = format(r$target_week, "%d %b %Y"), Market = name_of(r$series_id),
+                 `Weeks ahead` = r$h, Forecast = rs(r$forecast),
+                 `80% range` = paste(rs(r$lo), "to", rs(r$hi)), Actual = rs(r$actual),
+                 Error = err(r$error), `In range` = ifelse(is.na(r$in_range), "", ifelse(r$in_range, "yes", "no")),
+                 `"No change" error` = err(r$naive_error), Status = r$status, check.names = FALSE)
+    }, caption = "Prices per kg. Newest 60 forecasts.")
+
+    # ---- Net price ---------------------------------------------------------
+    np_markets <- shiny::reactive({
+      x <- d()$india
+      x[x$commodity %in% (input$np_crop %||% "Onion") & !is.na(x$lat), ]
+    })
+    shiny::observe({
+      x <- np_markets()
+      x <- x[order(x$state, x$market), ]
+      choices <- if (nrow(x) == 0) character() else
+        stats::setNames(x$series_id, paste0(x$market, ", ", x$district, ", ", x$state))
+      shiny::updateSelectizeInput(session, "np_from", choices = choices, server = TRUE,
+                                  selected = shiny::isolate(input$np_from))
+    })
+
+    np_result <- shiny::reactive({
+      shiny::req(input$np_from)
+      x <- np_markets()
+      shiny::validate(shiny::need(input$np_from %in% x$series_id, "Choose your nearest mandi."))
+      costs <- tryCatch(
+        mp_net_costs(transport = input$np_transport %||% 0, commission = (input$np_commission %||% 0) / 100,
+                     fees = (input$np_fees %||% 0) / 100, loss = (input$np_loss %||% 0) / 100),
+        error = function(e) NULL)
+      shiny::validate(shiny::need(!is.null(costs), "Costs must be zero or more, and the percentages under 100."))
+      mp_net_prices(x, input$np_from, input$np_crop %||% "Onion", costs = costs,
+                    max_km = input$np_km %||% 300, forecasts = d()$forecasts, panel = d()$panel,
+                    h = as.integer(input$np_h %||% 2))
+    })
+
+    output$np_note <- shiny::renderUI({
+      shiny::p(class = "mp-muted",
+               "Latest modal wholesale price at each mandi with a report in the last two weeks,",
+               "less the costs you enter (all start at zero; MandiPulse does not know them).",
+               "Distances are straight lines between district points, so roads are longer.",
+               "Modal prices mix grades: a higher price elsewhere may be for better produce.",
+               "Forecast ranges exist only for the 13 panel mandis.")
+    })
+
+    output$np_table <- shiny::renderTable({
+      r <- np_result()
+      shiny::validate(shiny::need(nrow(r) > 0, "No mandi with a recent price within that distance."))
+      r <- utils::head(r, 40)
+      q <- function(x) ifelse(is.na(x), "", formatC(round(x), format = "d", big.mark = ","))
+      signed <- function(x) ifelse(is.na(x), "", sprintf("%+d", round(x)))
+      out <- data.frame(r$market, r$district, r$state, r$km, q(r$price),
+                        q(r$transport + r$charges + r$lost), q(r$net), signed(r$net_vs_from),
+                        format(r$week, "%d %b"),
+                        ifelse(is.na(r$net_lo), "", paste(q(r$net_lo), "to", q(r$net_hi))))
+      names(out) <- c("Mandi", "District", "State", "Km", "Price (\u20b9/qtl)", "Costs (\u20b9/qtl)",
+                      "You keep (\u20b9/qtl)", "vs your mandi", "Price week", "Forecast, you keep")
+      out
     })
 
     output$data_info <- shiny::renderUI({

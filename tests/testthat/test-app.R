@@ -4,7 +4,7 @@ test_that("the dashboard UI builds", {
   ui <- mp_app_ui()
   html <- as.character(ui)
   expect_match(html, "Mandi Pulse")
-  for (page in c("This week", "Market explorer", "Forecasts", "About")) {
+  for (page in c("This week", "Market explorer", "Forecasts", "Accuracy", "Net price", "About")) {
     expect_match(html, page, fixed = TRUE)
   }
 })
@@ -60,13 +60,14 @@ test_that("every output still renders when tables fail to load", {
                  "forecast_accuracy", "breadth", "price_episodes")) {
     unlink(file.path(src, "analysis", paste0(name, ".csv")))
   }
-  for (name in c("india_latest", "india_states")) {
+  for (name in c("india_latest", "india_states", "calibration", "forecast_record")) {
     unlink(file.path(src, "analysis", paste0(name, ".csv")))
   }
   outs <- c("as_of", "crop_boxes", "flagged", "ripple", "network", "market_plot",
             "market_latest", "market_forecast", "forecast_table", "forecast_note",
             "accuracy", "data_info", "market_links", "india_note", "india_states",
-            "india_markets")
+            "india_markets", "acc_calibration", "acc_markets", "acc_live", "acc_record",
+            "np_note", "np_table")
   shiny::testServer(mp_app_server(src, ttl = 0), {
     session$setInputs(india_commodity = "Onion", india_state = "All states", india_flagged = TRUE)
     session$setInputs(net_commodity = "Onion", commodity = "Onion", weeks = 104)
@@ -163,4 +164,41 @@ test_that("the network legend keeps keys for absent signals and can sit below", 
   expect_equal(p$theme$legend.position, "bottom")
   pts <- Filter(function(l) inherits(l$geom, "GeomPoint"), p$layers)
   expect_true(all(vapply(pts, function(l) isTRUE(l$show.legend), logical(1))))
+})
+
+test_that("the accuracy tab shows calibration, markets and the live record", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  src <- test_path("fixtures", "data")
+  shiny::testServer(mp_app_server(src, ttl = 0), {
+    session$setInputs(acc_crop = "Tomato", acc_h = "2", acc_market = "All markets")
+    cal <- output$acc_calibration
+    expect_match(cal, "Crisis")
+    expect_match(cal, "Below range")
+    expect_match(output$acc_markets, "Azadpur")
+    expect_match(output$acc_live, "Scored")
+    rec <- output$acc_record
+    expect_match(rec, "scored")
+    expect_match(rec, "waiting")
+    session$setInputs(acc_market = "onion_azadpur")
+    expect_false(grepl("tomato", output$acc_record, ignore.case = TRUE) &&
+                   !grepl("Azadpur", output$acc_record))
+  })
+})
+
+test_that("the net price tab lists nearby mandis with costs taken off", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  src <- test_path("fixtures", "data")
+  shiny::testServer(mp_app_server(src, ttl = 0), {
+    session$setInputs(np_crop = "Onion", np_from = "onion|maharashtra|lasalgaon", np_km = 300,
+                      np_transport = 0, np_commission = 0, np_fees = 0, np_loss = 0, np_h = "2")
+    html <- output$np_table
+    expect_match(html, "APMC Satana")
+    expect_false(grepl("Bengaluru", html))            # over 300 km away
+    expect_match(html, "You keep")
+    expect_match(as.character(output$np_note$html), "straight lines")
+    session$setInputs(np_commission = 200)
+    expect_error(output$np_table, "percentages")
+  })
 })

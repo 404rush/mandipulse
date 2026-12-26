@@ -6,6 +6,8 @@
 \alias{mp_api_markets}
 \alias{mp_api_latest}
 \alias{mp_api_alerts}
+\alias{mp_api_record}
+\alias{mp_api_calibration}
 \alias{mp_api_forecast}
 \alias{mp_api_series}
 \alias{mp_api_leaders}
@@ -20,6 +22,10 @@ mp_api_markets(d)
 mp_api_latest(d, commodity = NULL)
 
 mp_api_alerts(d)
+
+mp_api_record(d, market = NULL)
+
+mp_api_calibration(d, commodity = NULL)
 
 mp_api_forecast(d, market = NULL)
 

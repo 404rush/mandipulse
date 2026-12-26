@@ -14,6 +14,8 @@
 #' | `GET /leaders?commodity=` | Which markets lead which |
 #' | `GET /india?commodity=&state=&signal=` | Every market in India with a current reading |
 #' | `GET /india/states?commodity=` | Watches and alerts per state |
+#' | `GET /record?market=` | Every published forecast, and how it turned out |
+#' | `GET /calibration?commodity=` | Backtest error and 80%-range coverage, ordinary and crisis weeks |
 #'
 #' Panel markets are identified by series ID, such as `onion_azadpur`;
 #' all-India markets by `commodity|state|market`. Prices
@@ -68,6 +70,11 @@ mp_api <- function(source = mp_data_source(), ttl = 3600) {
     plumber::pr_get("/india/states", route(function(d, commodity = NULL) {
       mp_api_india_states(d, commodity)
     }), comments = "Markets on watch or alert, per state") |>
+    plumber::pr_get("/record", route(function(d, market = NULL) mp_api_record(d, market)),
+                    comments = "Every published forecast, and how it turned out") |>
+    plumber::pr_get("/calibration", route(function(d, commodity = NULL) {
+      mp_api_calibration(d, commodity)
+    }), comments = "Backtest error and 80%-range coverage, in ordinary and crisis weeks") |>
     plumber::pr_set_api_spec(function(spec) {
       spec$info$title <- "Mandi Pulse API"
       spec$info$description <- paste(
@@ -165,6 +172,42 @@ mp_api_alerts <- function(d) {
     follower_pct_vs_normal = round(100 * r$follower_pct_vs_norm, 1)
   )
   list(latest_week = format(d$as_of), alerts = current, likely_to_follow = likely)
+}
+
+#' @rdname mp_api_handlers
+#' @export
+mp_api_record <- function(d, market = NULL) {
+  r <- d$record
+  if (!is.null(market)) r <- r[r$series_id == check_market(d, market), ]
+  r <- r[order(r$target_week, decreasing = TRUE), ]
+  data.frame(
+    market = r$series_id,
+    published = format(r$logged_on),
+    weeks_ahead = r$h,
+    target_week = format(r$target_week),
+    forecast_rs_kg = round(r$forecast / 100, 2),
+    low_rs_kg = round(r$lo / 100, 2),
+    high_rs_kg = round(r$hi / 100, 2),
+    actual_rs_kg = round(r$actual / 100, 2),
+    error = round(r$error, 4),
+    no_change_error = round(r$naive_error, 4),
+    in_range = r$in_range,
+    status = r$status
+  )
+}
+
+#' @rdname mp_api_handlers
+#' @export
+mp_api_calibration <- function(d, commodity = NULL) {
+  c0 <- d$calibration
+  if (!is.null(commodity)) {
+    want <- if (identical(tolower(one_value(commodity, "commodity")), "all")) "all"
+            else check_commodity(d, commodity)
+    c0 <- c0[tolower(c0$commodity) == want, ]
+  }
+  data.frame(commodity = c0$commodity, weeks_ahead = c0$h, weeks = c0$weeks, forecasts = c0$n,
+             typical_error = round(c0$mape, 4), in_range = round(c0$coverage, 4),
+             below_range = round(c0$below, 4), above_range = round(c0$above, 4))
 }
 
 #' @rdname mp_api_handlers

@@ -234,3 +234,17 @@ test_that("a data folder from before version 1.1.0 is not a failed load", {
   expect_equal(nrow(d$india), 0)
   expect_equal(nrow(mp_api_india(d)), 0)
 })
+
+test_that("the record and calibration endpoints return the logged forecasts and ranges", {
+  d <- mp_load_dashboard(test_path("fixtures", "data"), ttl = 0)
+  r <- mp_api_record(d)
+  expect_true(all(c("published", "actual_rs_kg", "in_range", "status") %in% names(r)))
+  expect_true(any(r$status == "scored"))
+  expect_true(all(mp_api_record(d, "onion_azadpur")$market == "onion_azadpur"))
+  expect_error(mp_api_record(d, "nowhere"), class = "mp_api_error")
+  cal <- mp_api_calibration(d, "tomato")
+  expect_true(all(cal$commodity == "Tomato"))
+  expect_setequal(unique(cal$weeks), c("All", "Ordinary", "Crisis"))
+  expect_true(all(mp_api_calibration(d, "all")$commodity == "All"))
+  expect_error(mp_api_calibration(d, "mango"), class = "mp_api_error")
+})

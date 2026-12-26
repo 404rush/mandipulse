@@ -1,6 +1,50 @@
 Changelog: all notable changes to Mandi Pulse, newest first. Dates are IST.
 Versions follow the `Version` field in `DESCRIPTION`.
 
+# mandipulse 1.6.0 (26 December 2026)
+
+Two new dashboard pages: what a seller would keep at nearby mandis, and how
+accurate the forecasts are, down to every published forecast.
+
+## New
+
+* **Net price** page and `mp_net_prices()`: pick the nearest mandi, enter
+  your own transport, commission, fees and weight loss (all start at zero),
+  and see the latest price and what you would keep at every mandi with a
+  report in the last two weeks within a chosen distance. Panel mandis also
+  show the forecast range 2 to 4 weeks ahead, net of the same costs.
+  `mp_net_costs()` checks the costs; `mp_panel_markets()` matches the 13
+  panel series to their all-India rows (all 13 match).
+* `mp_locate_markets()`, `mp_district_points()`, `mp_distance_km()`: each
+  all-India market placed at a point inside its district, from 2011 Census
+  district boundaries (DataMeet, CC BY 4.0). Districts renamed or created
+  since 2011 map to the district they came from
+  (`inst/extdata/district_aliases.csv`, 125 names). On the data of 25
+  December 2026, all 2,961 listed markets were placed. `india_latest.csv`
+  now has `lat`, `lon` and `located`.
+* **Accuracy** page: range calibration by crop and horizon, in ordinary and
+  crisis weeks, with misses below and above the range; accuracy by market;
+  and the live record.
+* `mp_calibration()`, written to `data/analysis/calibration.csv`. On 2019
+  onwards the blend's 80% ranges held 80% of outcomes in ordinary weeks and
+  56% to 61% in crisis weeks, where more misses fall above the range than
+  below it, by up to three to one at 4 weeks.
+* `mp_forecast_record()`, written to `data/analysis/forecast_record.csv`:
+  every logged forecast with its actual price, error, whether the range
+  held it, and the error of "no change"; status `scored`, `waiting` or
+  `no price`. `mp_score_log()` now summarises it.
+* API: `GET /record?market=` and `GET /calibration?commodity=`.
+
+## Fixes
+
+* `mp_forecast_record()` marks a target week that passed without a real
+  price as `no price` instead of leaving it waiting.
+
+## Credits
+
+* README credits NASA POWER (rainfall, since 1.5.0) and DataMeet (district
+  boundaries).
+
 # mandipulse 1.5.0 (26 December 2026)
 
 Fixes for known gaps: most all-India markets had too little history for a

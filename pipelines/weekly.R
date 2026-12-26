@@ -67,7 +67,8 @@ list(
   tar_target(india_profiles, mp_pooled_profiles(india_weekly, india$info)),
   tar_target(india_shocks, mp_detect_shocks(india_weekly, min_weeks = 104,
                                             profiles = india_profiles)),
-  tar_target(india_latest, mp_india_latest(india_shocks, india$info)),
+  # Each market placed at a point in its district, for distances.
+  tar_target(india_latest, mp_locate_markets(mp_india_latest(india_shocks, india$info))),
   tar_target(india_states, mp_india_states(india_latest)),
 
   # Spillovers between markets, and the markets a current shock may reach
@@ -112,6 +113,12 @@ list(
     live_log
     mp_score_log(mp_read_log("data/log"), weekly_prices)
   }, cue = tar_cue("always")),
+  tar_target(forecast_record, {
+    live_log
+    mp_forecast_record(mp_read_log("data/log"), weekly_prices)
+  }, cue = tar_cue("always")),
+  # Range calibration on 2019 onwards, in ordinary and crisis weeks.
+  tar_target(calibration, mp_calibration(backtest, panel)),
 
   tar_target(coverage, mp_panel_coverage(panel, live_prices, history_prices)),
   # What was left out, and why: impossible prices and repeated prices.
@@ -142,6 +149,8 @@ list(
       forecast_breakdown = forecast_breakdown,
       alert_record = alert_record,
       live_accuracy = live_accuracy,
+      forecast_record = forecast_record,
+      calibration = calibration,
       rain_watch = rain_watch,
       rain_experiment = rain_experiment,
       forecasts = forecasts,

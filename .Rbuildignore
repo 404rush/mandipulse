@@ -19,3 +19,4 @@
 ^docker-compose\.yml$
 ^deploy$
 ^ROADMAP\.md$
+^data-raw$

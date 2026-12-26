@@ -31,7 +31,8 @@ mp_data_source <- function() {
 #' @param retry Seconds before a partial load is tried again.
 #' @return A list of tibbles (`latest`, `recent`, `forecasts`, `spillovers`,
 #'   `ripple`, `accuracy`, `breadth`, `episodes`, `india`, `india_states`,
-#'   `thresholds`, `leave_one_out`, `arrival_check`, `panel`) plus `as_of`
+#'   `thresholds`, `leave_one_out`, `arrival_check`, `accuracy_by_market`,
+#'   `calibration`, `record`, `live_accuracy`, `panel`) plus `as_of`
 #'   (the latest data week), `source`, `loaded_at` and `missing` (the
 #'   tables that could not be read, if any).
 #' @export
@@ -77,6 +78,10 @@ mp_load_dashboard <- function(source = mp_data_source(), ttl = 3600, retry = 60)
     thresholds = get("event_thresholds"),
     leave_one_out = get("event_leave_one_out"),
     arrival_check = get("arrival_check"),
+    accuracy_by_market = get("forecast_accuracy_by_market"),
+    calibration = get("calibration"),
+    record = get("forecast_record", c("logged_on", "origin", "target_week")),
+    live_accuracy = get("live_accuracy"),
     panel = mp_panel()
   )
   if (length(missing) && !is.null(hit) && !length(hit$missing)) {
@@ -124,17 +129,25 @@ mp_load_dashboard <- function(source = mp_data_source(), ttl = 3600, retry = 60)
                      "peak_pct_vs_norm", "peak_z"),
   india_latest = c("series_id", "commodity", "state", "district", "market", "week", "value",
                    "norm_value", "pct_vs_norm", "z", "signal", "direction", "confidence",
-                   "status", "weeks_since_data"),
+                   "status", "norm_source", "weeks_since_data", "lat", "lon", "located"),
   india_states = c("commodity", "state", "markets", "alerts_up", "alerts_down",
                    "watches_up", "watches_down", "median_pct_vs_norm"),
   event_thresholds = c("z_threshold", "cases", "alarm_episodes", "recall", "precision", "f1"),
   event_leave_one_out = c("event", "commodity", "threshold_chosen_without_it", "cases",
                           "share_caught", "median_weeks_after_start"),
   arrival_check = c("commodity", "markets", "shortfall_starts", "spike_after_shortfall",
-                    "spike_base_rate", "lift", "median_lead_weeks")
+                    "spike_base_rate", "lift", "median_lead_weeks"),
+  forecast_accuracy_by_market = c("series_id", "model", "h", "n", "mape", "skill", "coverage",
+                                  "interval_score"),
+  calibration = c("commodity", "h", "weeks", "n", "mape", "coverage", "below", "above"),
+  forecast_record = c("logged_on", "series_id", "origin", "h", "target_week", "model",
+                      "forecast", "lo", "hi", "actual", "at_origin", "error", "naive_error",
+                      "in_range", "status"),
+  live_accuracy = c("h", "logged", "scored", "mape", "mape_naive", "coverage")
 )
 
 # Tables added in version 1.1.0. A data folder from before then lacks them,
 # which is not an error.
 .dash_optional <- c("india_latest", "india_states", "event_thresholds",
-                    "event_leave_one_out", "arrival_check")
+                    "event_leave_one_out", "arrival_check", "forecast_accuracy_by_market",
+                    "calibration", "forecast_record", "live_accuracy")

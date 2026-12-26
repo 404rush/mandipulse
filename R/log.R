@@ -67,9 +67,7 @@ mp_score_log <- function(log, weekly) {
   empty <- tibble::tibble(h = integer(), logged = integer(), scored = integer(),
                           mape = numeric(), mape_naive = numeric(), coverage = numeric())
   if (nrow(fc) == 0) return(empty)
-  real <- weekly[!is.na(weekly$value) & !(weekly$filled %in% TRUE), c("series_id", "week", "value")]
-  fc$actual <- real$value[match(paste(fc$series_id, fc$target_week), paste(real$series_id, real$week))]
-  fc$at_origin <- real$value[match(paste(fc$series_id, fc$origin), paste(real$series_id, real$week))]
+  fc <- mp_forecast_record(log, weekly)
   out <- fc |>
     dplyr::group_by(.data$h) |>
     dplyr::summarise(
