@@ -1,9 +1,9 @@
-"series_id","place","state","week","rain_4w","normal_4w","percentile","flag"
-"onion_lasalgaon","Lasalgaon","Maharashtra",2026-12-14,0,0,0,
-"onion_pimpalgaon","Pimpalgaon Baswant","Maharashtra",2026-12-14,0,0,0,
-"potato_agra","Agra","Uttar Pradesh",2026-12-14,0.08,0.49,0.3333,
-"potato_burdwan","Bardhaman","West Bengal",2026-12-14,2.87,0.225,0.7,
-"potato_farukhabad","Farrukhabad","Uttar Pradesh",2026-12-14,1.3,1.265,0.5333,
-"tomato_kolar","Kolar","Karnataka",2026-12-14,14.14,29.96,0.2667,
-"tomato_madanapalli","Madanapalle","Andhra Pradesh",2026-12-14,25.46,31.475,0.4,
-"tomato_pune","Pune","Maharashtra",2026-12-14,0.03,0.075,0.4667,
+"series_id","place","state","week","rain_4w","normal_4w","percentile","flag","tmax_4w","tmax_normal_4w","heat_anomaly","hot_days_4w","heat_flag"
+"onion_lasalgaon","Lasalgaon","Maharashtra",2026-12-14,0,0,0,,,,,,
+"onion_pimpalgaon","Pimpalgaon Baswant","Maharashtra",2026-12-14,0,0,0,,,,,,
+"potato_agra","Agra","Uttar Pradesh",2026-12-14,0.08,0.49,0.3333,,,,,,
+"potato_burdwan","Bardhaman","West Bengal",2026-12-14,2.87,0.225,0.7,,,,,,
+"potato_farukhabad","Farrukhabad","Uttar Pradesh",2026-12-14,1.3,1.265,0.5333,,,,,,
+"tomato_kolar","Kolar","Karnataka",2026-12-14,14.14,29.96,0.2667,,,,,,
+"tomato_madanapalli","Madanapalle","Andhra Pradesh",2026-12-14,25.46,31.475,0.4,,,,,,
+"tomato_pune","Pune","Maharashtra",2026-12-14,0.03,0.075,0.4667,,,,,,
