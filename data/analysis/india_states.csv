@@ -1,61 +1,73 @@
 "commodity","state","markets","alerts_up","alerts_down","watches_up","watches_down","median_pct_vs_norm"
-"Onion","Tamil Nadu",141,3,0,5,0,0.2456
-"Onion","Haryana",50,2,0,2,0,0.2304
-"Onion","Uttar Pradesh",71,1,0,5,0,0.2165
-"Onion","Punjab",47,1,0,3,0,0.1758
-"Onion","Maharashtra",62,0,0,1,0,0.0642
-"Onion","West Bengal",43,0,0,3,0,0.185
-"Onion","Rajasthan",25,0,0,1,0,0.0876
-"Onion","Gujarat",22,0,0,0,0,0.0943
-"Onion","Madhya Pradesh",18,0,0,0,0,0.445
-"Onion","Odisha",18,0,0,0,0,0.1341
-"Onion","Karnataka",11,0,0,4,0,0.3304
-"Onion","Tripura",6,0,0,0,0,0.0768
-"Onion","Manipur",4,0,0,0,0,0.077
-"Onion","Telangana",4,0,0,0,0,-0.0029
+"Onion","Tamil Nadu",158,3,1,4,0,0.2281
+"Onion","Bihar",24,3,0,5,0,0.3567
+"Onion","Haryana",55,2,0,3,0,0.239
+"Onion","Uttar Pradesh",89,1,0,9,0,0.3475
+"Onion","Punjab",71,1,0,3,0,0.1501
+"Onion","Rajasthan",31,1,0,2,0,0.0812
+"Onion","Uttarakhand",15,1,0,1,0,0.1998
+"Onion","Maharashtra",74,0,0,1,0,0.0642
+"Onion","Madhya Pradesh",55,0,0,1,0,0.3112
+"Onion","West Bengal",46,0,0,3,0,0.1931
+"Onion","Gujarat",27,0,0,0,0,0.1606
+"Onion","Himachal Pradesh",25,0,0,0,0,0.1032
+"Onion","Odisha",24,0,0,1,0,0.1633
+"Onion","Karnataka",17,0,0,4,0,0.2981
+"Onion","Tripura",11,0,0,0,0,0.1563
+"Onion","Telangana",8,0,0,1,0,0.0977
+"Onion","Manipur",5,0,0,0,0,0.0348
 "Onion","Chattisgarh",3,0,0,0,0,0.1834
+"Onion","Assam",2,0,0,0,0,0.0067
 "Onion","NCT of Delhi",2,0,0,0,0,0.2116
-"Onion","Bihar",1,0,0,0,0,0.5801
+"Onion","Andhra Pradesh",1,0,0,0,0,0.1011
 "Onion","Goa",1,0,0,0,0,0.3352
-"Onion","Himachal Pradesh",1,0,0,0,0,0.1032
 "Onion","Jammu and Kashmir",1,0,0,0,0,-0.093
-"Potato","Tamil Nadu",47,13,4,1,0,0.0808
-"Potato","Haryana",44,9,0,8,0,0.305
-"Potato","Punjab",40,5,0,7,0,0.1869
-"Potato","Tripura",16,2,1,2,0,0.0167
-"Potato","Uttar Pradesh",76,2,0,6,4,0.0906
-"Potato","Rajasthan",20,2,0,5,1,0.2388
-"Potato","Madhya Pradesh",3,2,0,0,0,1.0087
-"Potato","Gujarat",20,0,1,2,0,-0.1063
-"Potato","Karnataka",8,1,0,2,0,0.1079
+"Onion","Nagaland",1,0,0,0,0,-0.1374
+"Potato","Tamil Nadu",107,13,5,7,0,0.1952
+"Potato","Haryana",55,9,0,10,0,0.3288
+"Potato","Punjab",62,6,0,9,0,0.2171
+"Potato","Madhya Pradesh",36,5,0,4,0,0.1937
+"Potato","Tripura",18,2,1,2,0,-0.0056
+"Potato","Uttar Pradesh",97,2,0,8,5,0.0956
+"Potato","Rajasthan",24,2,0,4,0,0.1518
+"Potato","Himachal Pradesh",23,1,0,1,0,0.1377
+"Potato","Gujarat",20,0,1,2,0,-0.1034
+"Potato","Assam",6,1,0,2,0,0.4596
 "Potato","Manipur",4,0,1,0,1,-0.3154
-"Potato","Himachal Pradesh",1,1,0,0,0,0.7274
-"Potato","West Bengal",37,0,0,11,0,0.3521
-"Potato","Maharashtra",23,0,0,3,0,0.1178
-"Potato","Odisha",13,0,0,1,0,0.033
+"Potato","West Bengal",40,0,0,11,0,0.2903
+"Potato","Maharashtra",28,0,0,3,1,0.1369
+"Potato","Bihar",23,0,0,2,1,0.0263
+"Potato","Odisha",19,0,0,1,0,0.0456
+"Potato","Uttarakhand",15,0,0,2,0,0.1439
+"Potato","Karnataka",12,0,0,2,0,0.0194
+"Potato","Telangana",8,0,0,2,1,0.1816
 "Potato","Chattisgarh",4,0,0,0,0,0.0338
-"Potato","Telangana",4,0,0,1,1,0.1667
-"Potato","Bihar",3,0,0,0,1,-0.1145
+"Potato","Nagaland",4,0,0,0,0,0.1061
+"Potato","Meghalaya",3,0,0,0,0,0.004
 "Potato","NCT of Delhi",2,0,0,0,0,0.1351
 "Potato","Andhra Pradesh",1,0,0,0,0,0.2232
 "Potato","Goa",1,0,0,0,0,0.0567
 "Potato","Jammu and Kashmir",1,0,0,0,0,0.1618
-"Potato","Nagaland",1,0,0,0,0,-0.0191
-"Tomato","Uttar Pradesh",84,2,0,0,1,-0.0975
-"Tomato","Odisha",42,0,2,1,2,-0.1232
-"Tomato","Punjab",42,0,1,1,5,-0.2372
-"Tomato","West Bengal",36,0,1,0,0,-0.0603
-"Tomato","Gujarat",25,0,1,0,1,-0.1195
-"Tomato","Karnataka",14,1,0,0,0,-0.2567
-"Tomato","Tamil Nadu",88,0,0,0,2,-0.176
-"Tomato","Haryana",48,0,0,0,4,-0.1763
-"Tomato","Maharashtra",40,0,0,0,1,-0.2969
-"Tomato","Rajasthan",22,0,0,0,1,-0.2515
-"Tomato","Tripura",9,0,0,0,2,-0.1326
-"Tomato","Telangana",7,0,0,0,0,0.0175
-"Tomato","Andhra Pradesh",4,0,0,0,0,-0.1679
-"Tomato","Chattisgarh",3,0,0,0,0,0.063
+"Tomato","Uttar Pradesh",101,2,0,0,2,-0.0955
+"Tomato","Odisha",65,0,2,1,2,-0.1021
+"Tomato","Punjab",69,0,1,1,5,-0.1624
+"Tomato","West Bengal",41,0,1,0,0,-0.096
+"Tomato","Madhya Pradesh",39,0,1,0,7,-0.333
+"Tomato","Gujarat",26,0,1,0,1,-0.1067
+"Tomato","Karnataka",20,1,0,0,0,-0.174
+"Tomato","Tamil Nadu",173,0,0,0,3,-0.1425
+"Tomato","Haryana",54,0,0,0,4,-0.1754
+"Tomato","Maharashtra",41,0,0,0,2,-0.2965
+"Tomato","Rajasthan",27,0,0,0,2,-0.2649
+"Tomato","Himachal Pradesh",25,0,0,0,0,-0.0166
+"Tomato","Tripura",18,0,0,2,2,0.0098
+"Tomato","Telangana",17,0,0,0,1,0.0234
+"Tomato","Uttarakhand",14,0,0,1,0,-0.0557
+"Tomato","Bihar",12,0,0,1,0,0.093
+"Tomato","Andhra Pradesh",7,0,0,0,0,-0.2576
+"Tomato","Assam",7,0,0,0,0,-0.0476
+"Tomato","Nagaland",5,0,0,0,0,0.0116
+"Tomato","Chattisgarh",4,0,0,0,0,0.008
+"Tomato","Meghalaya",3,0,0,0,1,0.0414
 "Tomato","NCT of Delhi",2,0,0,0,0,-0.044
-"Tomato","Himachal Pradesh",1,0,0,0,0,-1e-04
 "Tomato","Jammu and Kashmir",1,0,0,0,0,-0.1883
-"Tomato","Madhya Pradesh",1,0,0,0,0,-0.3761
