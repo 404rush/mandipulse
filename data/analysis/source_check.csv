@@ -1,0 +1,14 @@
+"series_id","commodity","weeks","median_gap","median_abs_gap","within_5","within_10","change_cor"
+"onion_azadpur","Onion",196,0,0,0.9949,1,0.9996
+"onion_bangalore","Onion",154,0,0,0.9935,1,0.9998
+"onion_lasalgaon","Onion",190,0,0,0.9947,1,0.9997
+"onion_pimpalgaon","Onion",189,0,0,0.9894,0.9947,0.9984
+"potato_agra","Potato",199,0,0,1,1,0.9996
+"potato_azadpur","Potato",200,0,0,0.99,1,0.9994
+"potato_burdwan","Potato",193,0,0,0.9896,0.9948,0.9981
+"potato_farukhabad","Potato",200,0,0,0.995,1,0.9995
+"tomato_azadpur","Tomato",197,0,0,0.9898,0.9949,0.9997
+"tomato_kolar","Tomato",199,0,0,0.9849,0.995,0.9996
+"tomato_madanapalli","Tomato",139,0,0,0.9856,0.9928,0.9993
+"tomato_pune","Tomato",200,0,0,0.985,0.995,0.9995
+"All","All",2256,0,0,0.9911,0.9973,0.9994

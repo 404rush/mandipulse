@@ -1,19 +1,19 @@
 "rule","commodity","state","market","n","first","last","typical_price"
-"impossible_price","Onion","Haryana","Rania APMC",257,2026-01-06,2026-12-24,0.51
-"impossible_price","Tomato","Punjab","Patti APMC",227,2025-12-15,2026-12-25,0.15
-"impossible_price","Potato","Punjab","Patti APMC",226,2025-12-05,2026-12-25,0.325
-"impossible_price","Potato","Haryana","Rania APMC",216,2026-02-28,2026-12-24,0.205
-"impossible_price","Onion","Punjab","Patti APMC",209,2025-12-21,2026-12-25,0.24
-"impossible_price","Tomato","Haryana","Rania APMC",201,2026-04-01,2026-12-24,3
-"impossible_price","Onion","Haryana","Rania(Jiwan nagar) APMC",171,2026-02-14,2026-12-24,95
-"impossible_price","Potato","Haryana","Rania(Jiwan nagar) APMC",167,2026-03-22,2026-12-24,30
-"impossible_price","Tomato","Haryana","Rania(Jiwan nagar) APMC",134,2026-05-13,2026-12-24,50
+"impossible_price","Onion","Haryana","Rania APMC",258,2026-01-06,2026-12-26,0.51
+"impossible_price","Tomato","Punjab","Patti APMC",228,2025-12-15,2026-12-26,0.135
+"impossible_price","Potato","Punjab","Patti APMC",227,2025-12-05,2026-12-26,0.3
+"impossible_price","Potato","Haryana","Rania APMC",217,2026-02-28,2026-12-26,0.2
+"impossible_price","Onion","Punjab","Patti APMC",210,2025-12-21,2026-12-26,0.22
+"impossible_price","Tomato","Haryana","Rania APMC",202,2026-04-01,2026-12-26,3
+"impossible_price","Onion","Haryana","Rania(Jiwan nagar) APMC",172,2026-02-14,2026-12-26,92.5
+"impossible_price","Potato","Haryana","Rania(Jiwan nagar) APMC",168,2026-03-22,2026-12-26,30
+"impossible_price","Tomato","Haryana","Rania(Jiwan nagar) APMC",135,2026-05-13,2026-12-26,50
 "impossible_price","Tomato","Gujarat","Mehsana(Mehsana Veg) APMC",84,2026-06-06,2026-09-23,140
 "impossible_price","Onion","Madhya Pradesh","Shamgarh APMC",46,2025-11-06,2026-01-12,100
 "impossible_price","Onion","Punjab","Samana APMC",46,2025-11-22,2026-01-14,40
-"impossible_price","Potato","Madhya Pradesh","Jeerapur (F&V) APMC",45,2026-10-15,2026-12-25,5
+"impossible_price","Potato","Madhya Pradesh","Jeerapur (F&V) APMC",46,2026-10-15,2026-12-26,5
+"impossible_price","Tomato","Madhya Pradesh","Jeerapur (F&V) APMC",43,2026-10-15,2026-12-26,7
 "impossible_price","Potato","Punjab","Samana APMC",42,2025-11-25,2026-01-14,14
-"impossible_price","Tomato","Madhya Pradesh","Jeerapur (F&V) APMC",42,2026-10-15,2026-12-25,7
 "impossible_price","Onion","Madhya Pradesh","Mandsaur APMC",40,2025-11-11,2026-01-28,100
 "impossible_price","Tomato","Punjab","Patiala APMC",33,2026-07-01,2026-08-18,200
 "impossible_price","Tomato","Punjab","Samana APMC",33,2025-11-22,2026-01-14,280
@@ -69,7 +69,7 @@
 "repeated_price","Potato","Haryana","Ganaur APMC",126,2022-05-16,2026-12-21,1200
 "repeated_price","Potato","Gujarat","Vadhvan APMC",121,2022-09-19,2026-12-21,1750
 "repeated_price","Potato","Uttar Pradesh","Anwala APMC",117,2022-03-21,2026-11-30,900
-"repeated_price","Potato","West Bengal","Karsiyang (Matigara) APMC",115,2022-03-14,2026-12-21,2200
+"repeated_price","Potato","West Bengal","Karsiyang (Matigara) APMC",114,2022-03-14,2026-12-14,2200
 "repeated_price","Potato","Uttar Pradesh","Dhanaura APMC",113,2022-01-17,2026-12-14,900
 "repeated_price","Tomato","Karnataka","K.R. Pet APMC",113,2022-01-31,2026-06-08,1000
 "repeated_price","Potato","Tripura","Chowmanu APMC",112,2022-09-12,2026-12-21,2250
@@ -133,13 +133,13 @@
 "repeated_price","Potato","Punjab","Khamano APMC",79,2022-02-14,2026-11-16,1300
 "repeated_price","Potato","Tamil Nadu","Pattukottai (Uzhavar Sandhai)",79,2024-08-05,2026-12-21,3500
 "repeated_price","Potato","Tamil Nadu","Viruthachalam (Uzhavar Sandhai)",79,2024-08-05,2026-11-16,4000
-"repeated_price","Potato","West Bengal","Darjeeling APMC",79,2022-01-24,2026-12-21,2100
 "repeated_price","Tomato","Punjab","Fazilka APMC",79,2022-02-14,2026-11-30,1200
 "repeated_price","Potato","Maharashtra","APMC Kamthi",78,2022-03-28,2026-12-21,2000
 "repeated_price","Potato","Tamil Nadu","Vaniyampadi (Uzhavar Sandhai)",78,2024-12-16,2026-12-21,3000
 "repeated_price","Potato","Telangana","Warangal APMC",78,2022-12-26,2026-12-21,1800
 "repeated_price","Potato","Uttar Pradesh","Charra APMC",78,2024-06-03,2026-11-02,1100
 "repeated_price","Potato","Uttar Pradesh","Kairana APMC",78,2022-03-28,2026-12-21,750
+"repeated_price","Potato","West Bengal","Darjeeling APMC",78,2022-01-24,2026-12-14,2100
 "repeated_price","Potato","Odisha","Udala APMC",77,2022-03-28,2026-12-21,1400
 "repeated_price","Potato","Punjab","Ropar APMC",77,2023-08-14,2026-12-21,1000
 "repeated_price","Onion","Maharashtra","APMC Kamthi",76,2022-02-28,2026-11-16,2000
@@ -202,6 +202,7 @@
 "repeated_price","Onion","West Bengal","Siliguri APMC",60,2022-01-17,2026-08-10,2000
 "repeated_price","Potato","Kerala","North Paravur APMC",60,2024-01-22,2026-05-04,4500
 "repeated_price","Potato","Punjab","Phillaur (Apra Mandi) APMC",60,2022-01-17,2026-12-21,1000
+"repeated_price","Potato","Haryana","Mohindergarh APMC",59,2022-05-02,2026-12-21,800
 "repeated_price","Potato","Manipur","Kakching Market APMC",59,2024-08-19,2026-12-21,2750
 "repeated_price","Potato","Punjab","Giddarbaha APMC",59,2022-10-17,2026-09-21,1000
 "repeated_price","Tomato","Odisha","Saharpada APMC",59,2022-01-17,2026-07-13,4000
@@ -212,7 +213,6 @@
 "repeated_price","Onion","Tamil Nadu","Ulundurpettai APMC",58,2024-07-29,2026-10-12,4000
 "repeated_price","Onion","West Bengal","Ramkrishanpur (Howrah)",58,2022-02-07,2026-11-16,2750
 "repeated_price","Onion","West Bengal","Uluberia APMC",58,2022-01-31,2026-09-14,2200
-"repeated_price","Potato","Haryana","Mohindergarh APMC",58,2022-05-02,2026-12-14,800
 "repeated_price","Potato","Karnataka","Channarayapatna APMC",58,2022-01-31,2026-12-21,2000
 "repeated_price","Potato","Punjab","Mukerian (Talwara) APMC",58,2022-04-18,2026-12-21,1200
 "repeated_price","Potato","Tamil Nadu","Madhuranthagam (Uzhavar Sandhai)",58,2024-10-14,2026-12-21,4000
@@ -297,6 +297,7 @@
 "repeated_price","Onion","Tamil Nadu","Papanasam (Uzhavar Sandhai)",48,2024-08-05,2026-08-10,3600
 "repeated_price","Onion","Uttar Pradesh","Khandhla APMC",48,2022-08-22,2026-12-07,2450
 "repeated_price","Potato","Kerala","Kallachi APMC",48,2022-03-07,2026-05-18,2800
+"repeated_price","Potato","Maharashtra","Pune (Khadiki)",48,2023-01-23,2026-12-21,1100
 "repeated_price","Potato","Punjab","Ludhiana APMC",48,2024-01-15,2026-10-12,600
 "repeated_price","Potato","Rajasthan","Sikar APMC",48,2022-05-30,2026-11-09,850
 "repeated_price","Potato","Tamil Nadu","Kallakurichi (Uzhavar Sandhai)",48,2024-08-12,2026-11-30,4000
@@ -307,7 +308,6 @@
 "repeated_price","Onion","Tamil Nadu","Pallavaram (Uzhavar Sandhai)",47,2024-08-05,2026-10-19,3000
 "repeated_price","Potato","Bihar","Natwar APMC",47,2023-10-02,2026-03-30,1100
 "repeated_price","Potato","Haryana","Sohna APMC",47,2022-08-08,2026-08-24,1100
-"repeated_price","Potato","Maharashtra","Pune (Khadiki)",47,2023-01-23,2026-12-14,1200
 "repeated_price","Potato","Tamil Nadu","Kulithalai (Uzhavar Sandhai)",47,2024-08-05,2026-11-16,4600
 "repeated_price","Potato","Tamil Nadu","Polur (Uzhavar Sandhai)",47,2024-09-09,2026-10-19,4000
 "repeated_price","Potato","Tripura","Champaknagar APMC",47,2022-08-29,2026-10-26,2500
@@ -320,14 +320,15 @@
 "repeated_price","Potato","Haryana","Gurgaon APMC",46,2022-02-14,2026-09-21,1375
 "repeated_price","Potato","Haryana","Tohana (New Veg Market) APMC",46,2023-05-08,2026-12-21,800
 "repeated_price","Potato","Maharashtra","APMC Satara",46,2022-05-23,2026-10-12,1300
+"repeated_price","Potato","Rajasthan","Udaipur (F&V) APMC",46,2022-07-18,2026-12-21,1000
 "repeated_price","Potato","Tamil Nadu","Nanganallur (Uzhavar Sandhai)",46,2024-08-05,2026-12-21,3250
 "repeated_price","Potato","Uttar Pradesh","Fatehabad APMC",46,2022-05-30,2026-12-21,575
 "repeated_price","Potato","Uttar Pradesh","Yusufpur APMC",46,2022-08-29,2026-11-16,600
 "repeated_price","Tomato","Kerala","Adimali APMC",46,2022-03-07,2026-03-30,4000
+"repeated_price","Onion","Tamil Nadu","Paruthipattu (Uzhavar Sandhai)",45,2024-08-05,2026-12-21,3000
 "repeated_price","Onion","Uttar Pradesh","Chaandpur APMC",45,2022-01-17,2026-10-19,1500
 "repeated_price","Onion","Uttarakhand","Roorkee APMC",45,2025-11-17,2026-12-21,3000
 "repeated_price","Potato","Madhya Pradesh","Pipariya (F&V) APMC",45,2024-10-21,2026-12-21,1000
-"repeated_price","Potato","Rajasthan","Udaipur (F&V) APMC",45,2022-07-18,2026-12-14,1000
 "repeated_price","Potato","Tamil Nadu","Jalagandapuram (Uzhavar Sandhai)",45,2024-08-05,2026-12-21,3800
 "repeated_price","Potato","Tamil Nadu","Palacode (Uzhavar Sandhai)",45,2024-09-02,2026-07-27,5000
 "repeated_price","Potato","Tripura","Kulai APMC",45,2023-08-14,2026-11-16,2300
@@ -339,7 +340,6 @@
 "repeated_price","Onion","Tamil Nadu","Hosur (Uzhavar Sandhai)",44,2024-10-14,2026-11-30,3000
 "repeated_price","Onion","Tamil Nadu","Kallakurichi (Uzhavar Sandhai)",44,2024-11-11,2026-11-23,3500
 "repeated_price","Onion","Tamil Nadu","Kulithalai (Uzhavar Sandhai)",44,2024-08-05,2026-08-10,3500
-"repeated_price","Onion","Tamil Nadu","Paruthipattu (Uzhavar Sandhai)",44,2024-08-05,2026-12-14,3000
 "repeated_price","Onion","Tripura","Barpathari APMC",44,2022-01-24,2026-12-14,2400
 "repeated_price","Onion","Uttar Pradesh","Samsabad APMC",44,2022-05-23,2026-06-22,1200
 "repeated_price","Potato","Punjab","Bhawanigarh APMC",44,2022-02-07,2026-11-09,850
@@ -484,6 +484,7 @@
 "repeated_price","Potato","Tamil Nadu","Kancheepuram (Uzhavar Sandhai)",34,2024-08-12,2026-12-14,3625
 "repeated_price","Potato","Tamil Nadu","Lalgudi (Uzhavar Sandhai)",34,2024-08-05,2026-12-21,3000
 "repeated_price","Potato","Tamil Nadu","Pudukottai (Uzhavar Sandhai)",34,2024-09-16,2026-10-12,5500
+"repeated_price","Tomato","Maharashtra","APMC Patan",34,2022-10-31,2026-12-21,1750
 "repeated_price","Onion","Odisha","Angul APMC",33,2022-02-21,2026-09-07,2000
 "repeated_price","Potato","Kerala","Manjeswaram APMC",33,2022-01-24,2026-05-18,2800
 "repeated_price","Potato","Madhya Pradesh","Karera (F&V) APMC",33,2026-03-02,2026-12-14,800
@@ -494,7 +495,6 @@
 "repeated_price","Potato","West Bengal","Islampur APMC",33,2022-01-24,2026-01-26,1200
 "repeated_price","Tomato","Haryana","Raipur Rai APMC",33,2022-03-07,2026-06-22,1500
 "repeated_price","Tomato","Haryana","Rewari APMC",33,2022-02-28,2026-09-21,1000
-"repeated_price","Tomato","Maharashtra","APMC Patan",33,2022-10-31,2026-12-14,1750
 "repeated_price","Tomato","Odisha","Kamakhyanagar APMC",33,2022-04-11,2026-12-07,3000
 "repeated_price","Tomato","Uttar Pradesh","Sirsa APMC",33,2023-05-01,2026-06-22,2300
 "repeated_price","Onion","Madhya Pradesh","Sagar (F&V) APMC",32,2022-02-21,2026-12-21,1400
@@ -551,6 +551,7 @@
 "repeated_price","Potato","Uttar Pradesh","Mainpuri APMC",30,2026-04-20,2026-12-07,500
 "repeated_price","Potato","Uttar Pradesh","Safdarganj APMC",30,2022-05-16,2026-11-23,580
 "repeated_price","Potato","West Bengal","Asansol APMC",30,2022-07-18,2026-09-28,1500
+"repeated_price","Onion","Haryana","Ladwa APMC",29,2022-09-19,2026-12-21,1800
 "repeated_price","Onion","Haryana","Mustafabad APMC",29,2022-06-27,2026-11-02,1400
 "repeated_price","Onion","Karnataka","Shimoga APMC",29,2022-05-23,2026-08-03,1800
 "repeated_price","Onion","Maharashtra","APMC Bhusaval",29,2022-04-04,2026-06-01,1000
@@ -574,7 +575,6 @@
 "repeated_price","Tomato","Haryana","Samalkha APMC",29,2022-01-31,2026-07-06,1500
 "repeated_price","Tomato","Odisha","Khariar APMC",29,2022-01-24,2026-12-14,3000
 "repeated_price","Tomato","Uttar Pradesh","Etah APMC",29,2026-04-20,2026-12-21,2000
-"repeated_price","Onion","Haryana","Ladwa APMC",28,2022-09-19,2026-12-14,1800
 "repeated_price","Onion","Punjab","Tanda Urmur APMC",28,2022-05-23,2026-07-27,2000
 "repeated_price","Onion","Tamil Nadu","Arani (Uzhavar Sandhai)",28,2024-11-25,2026-12-07,2625
 "repeated_price","Onion","Tamil Nadu","Gobichettipalayam (Uzhavar Sandhai)",28,2025-02-03,2026-08-10,3000
@@ -602,6 +602,7 @@
 "repeated_price","Potato","Uttar Pradesh","Tilhar APMC",28,2022-05-02,2026-11-23,500
 "repeated_price","Potato","West Bengal","Coochbehar APMC",28,2022-08-15,2026-12-21,650
 "repeated_price","Potato","West Bengal","Pundibari APMC",28,2022-10-10,2026-12-21,650
+"repeated_price","Tomato","Madhya Pradesh","Jabalpur (F&V) APMC",28,2023-10-02,2026-12-21,1200
 "repeated_price","Tomato","Punjab","Khanna APMC",28,2022-04-04,2026-11-16,1500
 "repeated_price","Tomato","Uttar Pradesh","Bareilly APMC",28,2026-04-06,2026-11-23,1700
 "repeated_price","Tomato","Uttar Pradesh","Safdarganj APMC",28,2026-04-06,2026-12-14,1000
@@ -626,7 +627,6 @@
 "repeated_price","Potato","Uttarakhand","Ramnagar APMC",27,2025-12-08,2026-12-14,900
 "repeated_price","Potato","West Bengal","Barasat APMC",27,2022-10-17,2026-10-19,1100
 "repeated_price","Tomato","Haryana","Uklana APMC",27,2023-05-22,2026-06-01,1500
-"repeated_price","Tomato","Madhya Pradesh","Jabalpur (F&V) APMC",27,2023-10-02,2026-12-14,1200
 "repeated_price","Tomato","Uttar Pradesh","Badayoun APMC",27,2026-03-16,2026-12-07,1500
 "repeated_price","Tomato","Uttar Pradesh","Kanpur (Grain) APMC",27,2026-04-06,2026-12-21,2100
 "repeated_price","Onion","Bihar","Tajpur APMC",26,2022-05-02,2026-03-30,1950
@@ -639,7 +639,6 @@
 "repeated_price","Onion","Uttar Pradesh","Khalilabad APMC",26,2022-05-09,2026-11-16,1400
 "repeated_price","Onion","West Bengal","Moynaguri APMC",26,2022-01-17,2026-09-28,2650
 "repeated_price","Potato","Chandigarh","Chandigarh (Grain/Fruit) APMC",26,2022-11-07,2026-05-11,400
-"repeated_price","Potato","Himachal Pradesh","PMY Kangra",26,2026-01-05,2026-12-21,900
 "repeated_price","Potato","Kerala","Perinthalmanna APMC",26,2022-02-21,2026-04-13,2600
 "repeated_price","Potato","Kerala","Thodupuzha APMC",26,2022-10-03,2026-01-05,3200
 "repeated_price","Potato","Maharashtra","APMC Shrirampur",26,2022-06-27,2026-08-31,2800
@@ -663,6 +662,7 @@
 "repeated_price","Potato","Andhra Pradesh","Palamaner APMC",25,2023-05-15,2026-06-29,1500
 "repeated_price","Potato","Chattisgarh","Rajnandgaon APMC",25,2022-05-16,2026-12-21,1000
 "repeated_price","Potato","Haryana","Radaur APMC",25,2022-02-28,2026-11-09,1000
+"repeated_price","Potato","Himachal Pradesh","PMY Kangra",25,2026-01-05,2026-09-14,900
 "repeated_price","Potato","Himachal Pradesh","SMY Nagrota Bagwan",25,2025-12-29,2026-12-21,1200
 "repeated_price","Potato","Kerala","Piravam APMC",25,2022-03-14,2026-02-23,4500
 "repeated_price","Potato","Meghalaya","Jowai APMC",25,2023-08-21,2026-08-10,2500
@@ -754,12 +754,12 @@
 "repeated_price","Potato","Punjab","Banur APMC",22,2022-02-28,2026-05-04,1200
 "repeated_price","Potato","Uttar Pradesh","Ajuha APMC",22,2026-03-23,2026-11-30,400
 "repeated_price","Potato","Uttar Pradesh","Khaga APMC",22,2023-05-29,2026-11-30,500
+"repeated_price","Potato","Uttar Pradesh","Khatauli APMC",22,2022-09-05,2026-12-21,600
 "repeated_price","Potato","Uttar Pradesh","Rudauli APMC",22,2025-08-11,2026-12-21,1000
 "repeated_price","Potato","West Bengal","Gangarampur (Dakshin Dinajpur) APMC",22,2022-08-01,2026-09-28,1000
 "repeated_price","Tomato","Haryana","Hansi APMC",22,2022-03-21,2026-09-28,1200
 "repeated_price","Tomato","Maharashtra","Junnar (Narayangaon)",22,2022-03-07,2026-12-14,1000
 "repeated_price","Tomato","Punjab","Rampuraphul (Nabha Mandi) APMC",22,2024-11-11,2026-12-14,2500
-"repeated_price","Tomato","Tamil Nadu","Karambakkudi (Uzhavar Sandhai)",22,2024-08-26,2026-12-21,2000
 "repeated_price","Tomato","Uttar Pradesh","Doharighat APMC",22,2024-08-26,2026-11-30,2500
 "repeated_price","Tomato","Uttar Pradesh","Kairana APMC",22,2023-02-20,2026-09-28,1250
 "repeated_price","Tomato","Uttar Pradesh","Lalganj APMC",22,2023-05-29,2026-12-21,2000
@@ -791,7 +791,6 @@
 "repeated_price","Potato","Uttar Pradesh","Aligarh APMC",21,2023-11-13,2026-10-05,500
 "repeated_price","Potato","Uttar Pradesh","Bindki APMC",21,2026-03-30,2026-12-21,700
 "repeated_price","Potato","Uttar Pradesh","Firozabad APMC",21,2026-03-16,2026-12-14,500
-"repeated_price","Potato","Uttar Pradesh","Khatauli APMC",21,2022-09-05,2026-12-14,600
 "repeated_price","Potato","Uttar Pradesh","Manjhanpur APMC",21,2026-05-04,2026-12-07,500
 "repeated_price","Potato","Uttar Pradesh","Sandi APMC",21,2026-06-29,2026-12-14,600
 "repeated_price","Tomato","Gujarat","Vadhvan APMC",21,2023-02-13,2026-10-05,1250
@@ -805,6 +804,7 @@
 "repeated_price","Tomato","Punjab","Mukerian (Talwara) APMC",21,2022-06-13,2026-11-30,2800
 "repeated_price","Tomato","Punjab","Tarantaran APMC",21,2022-02-07,2026-10-26,1800
 "repeated_price","Tomato","Rajasthan","Jodhpur (F&V) APMC",21,2022-03-28,2026-12-21,1500
+"repeated_price","Tomato","Tamil Nadu","Karambakkudi (Uzhavar Sandhai)",21,2024-08-26,2026-08-03,2000
 "repeated_price","Tomato","Tamil Nadu","Madhuranthagam (Uzhavar Sandhai)",21,2025-03-17,2026-10-26,2000
 "repeated_price","Tomato","Uttar Pradesh","Amroha APMC",21,2026-03-16,2026-12-21,1000
 "repeated_price","Tomato","Uttar Pradesh","Nagina APMC",21,2022-08-01,2026-10-19,2000
@@ -849,7 +849,6 @@
 "repeated_price","Onion","Tamil Nadu","Elampillai (Uzhavar Sandhai)",19,2024-08-05,2026-10-19,3750
 "repeated_price","Onion","Tamil Nadu","Pennagaram (Uzhavar Sandhai)",19,2024-08-05,2026-11-30,2900
 "repeated_price","Onion","Tamil Nadu","Pollachi (Uzhavar Sandhai)",19,2024-08-12,2026-10-19,2500
-"repeated_price","Onion","Tamil Nadu","Villupuram (Uzhavar Sandhai)",19,2026-03-09,2026-12-21,3000
 "repeated_price","Onion","West Bengal","Belacoba APMC",19,2022-01-17,2026-08-10,3100
 "repeated_price","Onion","West Bengal","Darjeeling APMC",19,2024-06-03,2026-02-02,2900
 "repeated_price","Onion","West Bengal","Kalyani APMC",19,2022-09-26,2026-11-30,2000
@@ -884,6 +883,7 @@
 "repeated_price","Onion","Tamil Nadu","Ramanathapuram (Uzhavar Sandhai)",18,2024-08-05,2026-06-22,4125
 "repeated_price","Onion","Tamil Nadu","Sathiyamagalam (Uzhavar Sandhai)",18,2025-04-28,2026-10-19,3000
 "repeated_price","Onion","Tamil Nadu","Thalavadi (Uzhavar Sandhai)",18,2025-04-21,2026-10-19,2900
+"repeated_price","Onion","Tamil Nadu","Villupuram (Uzhavar Sandhai)",18,2026-03-09,2026-11-23,3000
 "repeated_price","Onion","Uttar Pradesh","Kanpur (Grain) APMC",18,2026-03-23,2026-11-23,1500
 "repeated_price","Onion","Uttar Pradesh","Khairagarh APMC",18,2022-03-07,2026-08-03,1250
 "repeated_price","Onion","Uttar Pradesh","Shikohabad APMC",18,2026-04-13,2026-12-21,2500
@@ -949,6 +949,7 @@
 "repeated_price","Tomato","Uttar Pradesh","Bangarmau APMC",17,2026-04-27,2026-12-21,2000
 "repeated_price","Tomato","Uttar Pradesh","Jalaun APMC",17,2022-06-20,2026-11-16,1500
 "repeated_price","Tomato","Uttar Pradesh","Konch APMC",17,2025-08-04,2026-12-21,1800
+"repeated_price","Tomato","Uttar Pradesh","Rudauli APMC",17,2025-02-24,2026-12-21,1500
 "repeated_price","Onion","Gujarat","Porbandar APMC",16,2022-01-17,2026-06-01,1500
 "repeated_price","Onion","Kerala","Wadakkanchery APMC",16,2022-09-05,2026-04-13,3000
 "repeated_price","Onion","Maharashtra","APMC Kolhapur",16,2022-12-26,2026-05-18,1200
@@ -995,7 +996,6 @@
 "repeated_price","Tomato","Uttar Pradesh","Ahirora APMC",16,2025-04-07,2026-10-05,500
 "repeated_price","Tomato","Uttar Pradesh","Anoop Shahar APMC",16,2023-01-16,2026-03-16,1000
 "repeated_price","Tomato","Uttar Pradesh","Paliakala APMC",16,2025-04-28,2026-11-23,3000
-"repeated_price","Tomato","Uttar Pradesh","Rudauli APMC",16,2025-02-24,2026-12-14,1500
 "repeated_price","Tomato","West Bengal","Pundibari APMC",16,2026-03-23,2026-12-21,2800
 "repeated_price","Onion","Bihar","Balliah APMC",15,2022-07-18,2026-11-16,1700
 "repeated_price","Onion","Bihar","Harnaut APMC",15,2022-10-17,2026-12-07,3000
@@ -1118,6 +1118,7 @@
 "repeated_price","Onion","Uttar Pradesh","Prayagraj APMC",13,2026-04-13,2026-10-05,900
 "repeated_price","Potato","Bihar","Madhubani APMC",13,2022-09-19,2026-11-30,1200
 "repeated_price","Potato","Bihar","Raxaul APMC",13,2022-08-01,2026-10-05,1200
+"repeated_price","Potato","Himachal Pradesh","PMY Una",13,2026-01-19,2026-12-21,900
 "repeated_price","Potato","Karnataka","Arakalgud APMC",13,2022-08-15,2026-08-24,2500
 "repeated_price","Potato","Keralam","Chelakkara Market",13,2026-04-27,2026-09-21,2900
 "repeated_price","Potato","Keralam","Kanjangadu Market",13,2026-04-20,2026-11-16,3000
@@ -1135,7 +1136,6 @@
 "repeated_price","Potato","Uttar Pradesh","Bisoli APMC",13,2026-01-19,2026-12-07,600
 "repeated_price","Potato","Uttar Pradesh","Islam Nagar APMC",13,2025-12-22,2026-12-14,550
 "repeated_price","Potato","Uttar Pradesh","Konch APMC",13,2022-03-07,2026-05-04,900
-"repeated_price","Potato","Uttar Pradesh","Shahjahanpur APMC",13,2026-04-13,2026-12-21,600
 "repeated_price","Tomato","Haryana","FerozpurZirkha (Nagina) APMC",13,2022-03-14,2026-03-30,1400
 "repeated_price","Tomato","Kerala","Chelakkara APMC",13,2022-08-15,2026-05-04,2500
 "repeated_price","Tomato","Maharashtra","APMC Akluj",13,2025-02-10,2026-08-10,1000
@@ -1172,7 +1172,6 @@
 "repeated_price","Potato","Gujarat","Khambhat (Veg Yard Khambhat) APMC",12,2026-03-16,2026-11-09,1500
 "repeated_price","Potato","Haryana","Kharkhoda APMC",12,2026-07-27,2026-12-21,1050
 "repeated_price","Potato","Himachal Pradesh","PMY Kangni Mandi",12,2026-02-02,2026-11-02,950
-"repeated_price","Potato","Himachal Pradesh","PMY Una",12,2026-01-19,2026-11-09,900
 "repeated_price","Potato","Himachal Pradesh","SMY Nalagarh",12,2026-03-23,2026-12-21,700
 "repeated_price","Potato","Karnataka","Chickkaballapura APMC",12,2023-06-19,2026-06-15,1850
 "repeated_price","Potato","Karnataka","Hospet APMC",12,2022-03-21,2026-09-28,1400
@@ -1191,6 +1190,9 @@
 "repeated_price","Potato","Tamil Nadu","Vandavasi (Uzhavar Sandhai)",12,2025-04-07,2026-10-05,2875
 "repeated_price","Potato","Tripura","Kadamtala",12,2022-03-28,2026-12-14,1750
 "repeated_price","Potato","Uttar Pradesh","Achnera APMC",12,2026-07-06,2026-12-07,550
+"repeated_price","Potato","Uttar Pradesh","Ganj Dundwara APMC",12,2026-06-01,2026-12-21,600
+"repeated_price","Potato","Uttar Pradesh","Shahjahanpur APMC",12,2026-04-13,2026-11-02,600
+"repeated_price","Potato","Uttarakhand","Khateema APMC",12,2025-11-24,2026-12-21,650
 "repeated_price","Potato","Uttarakhand","Kicchha APMC",12,2026-04-20,2026-08-31,350
 "repeated_price","Potato","West Bengal","Durgapur APMC",12,2023-05-22,2026-09-28,840
 "repeated_price","Tomato","Haryana","Siwan APMC",12,2022-05-09,2026-04-06,2950
@@ -1208,6 +1210,7 @@
 "repeated_price","Tomato","Tamil Nadu","Rajapalayam (Uzhavar Sandhai)",12,2024-08-26,2026-08-10,2000
 "repeated_price","Tomato","Uttar Pradesh","Kasganj APMC",12,2026-03-23,2026-11-23,700
 "repeated_price","Tomato","Uttar Pradesh","Samsabad APMC",12,2022-09-26,2026-04-06,500
+"repeated_price","Tomato","West Bengal","Sealdah Koley Market APMC",12,2022-03-28,2026-12-21,1400
 "repeated_price","Tomato","West Bengal","Uluberia APMC",12,2022-05-30,2026-09-14,2500
 "repeated_price","Onion","Haryana","Ballabhgarh APMC",11,2025-04-07,2026-06-01,1200
 "repeated_price","Onion","Punjab","Bassi Pathana APMC",11,2022-01-24,2026-06-29,1800
@@ -1251,11 +1254,9 @@
 "repeated_price","Potato","Tamil Nadu","Tiruthani (Uzhavar Sandhai)",11,2026-04-06,2026-11-16,4000
 "repeated_price","Potato","Uttar Pradesh","Auraiya APMC",11,2026-03-16,2026-05-25,600
 "repeated_price","Potato","Uttar Pradesh","Baripaal APMC",11,2026-06-22,2026-12-21,700
-"repeated_price","Potato","Uttar Pradesh","Ganj Dundwara APMC",11,2026-06-01,2026-11-23,600
 "repeated_price","Potato","Uttar Pradesh","Noida APMC",11,2022-02-21,2026-09-21,700
 "repeated_price","Potato","Uttar Pradesh","Ujhani APMC",11,2024-02-05,2026-07-13,450
 "repeated_price","Potato","Uttarakhand","Haridwar Union APMC",11,2026-04-13,2026-11-16,750
-"repeated_price","Potato","Uttarakhand","Khateema APMC",11,2025-11-24,2026-12-14,600
 "repeated_price","Potato","Uttarakhand","Rudrapur APMC",11,2025-12-29,2026-11-09,800
 "repeated_price","Potato","West Bengal","Alipurduar APMC",11,2022-04-18,2026-06-29,1150
 "repeated_price","Potato","West Bengal","Belacoba APMC",11,2022-07-25,2026-06-01,1200
@@ -1492,6 +1493,7 @@
 "repeated_price","Tomato","Tamil Nadu","Sivakasi (Uzhavar Sandhai)",8,2025-03-24,2026-12-21,2000
 "repeated_price","Tomato","Telangana","Adilabad (Rythu Bazar)",8,2022-12-05,2026-09-14,2000
 "repeated_price","Tomato","Tripura","Panisagar APMC",8,2022-04-18,2026-02-09,3425
+"repeated_price","Tomato","Tripura","Silachhari APMC",8,2026-08-03,2026-12-21,5800
 "repeated_price","Tomato","Uttar Pradesh","Jangipura APMC",8,2026-04-27,2026-11-23,600
 "repeated_price","Tomato","Uttar Pradesh","Karvi APMC",8,2025-04-07,2026-05-11,950
 "repeated_price","Tomato","Uttar Pradesh","Varipaal APMC",8,2022-09-26,2026-01-05,2100
@@ -1548,7 +1550,6 @@
 "repeated_price","Tomato","Tamil Nadu","Aranthangi (Uzhavar Sandhai)",7,2025-03-24,2026-08-03,1800
 "repeated_price","Tomato","Tamil Nadu","Pattukottai (Uzhavar Sandhai)",7,2025-03-24,2026-04-06,1800
 "repeated_price","Tomato","Tamil Nadu","Viruthachalam (Uzhavar Sandhai)",7,2024-08-26,2026-09-21,2000
-"repeated_price","Tomato","Tripura","Silachhari APMC",7,2026-08-03,2026-12-14,5800
 "repeated_price","Tomato","Uttar Pradesh","Bindki APMC",7,2026-04-20,2026-09-28,1200
 "repeated_price","Tomato","Uttar Pradesh","Noida APMC",7,2026-05-04,2026-10-26,2500
 "repeated_price","Tomato","Uttar Pradesh","Yusufpur APMC",7,2026-03-16,2026-05-11,400
@@ -1585,7 +1586,6 @@
 "repeated_price","Potato","Tamil Nadu","Kambam (Uzhavar Sandhai)",6,2024-12-02,2026-07-13,2600
 "repeated_price","Potato","Tamil Nadu","Periyakulam (Uzhavar Sandhai)",6,2025-06-30,2026-07-06,3000
 "repeated_price","Potato","Tamil Nadu","Tamarainagar (Uzhavar Sandhai)",6,2024-08-26,2026-12-21,4800
-"repeated_price","Potato","Tamil Nadu","Ulundurpet RM",6,2026-09-21,2026-12-21,4000
 "repeated_price","Potato","Tamil Nadu","Vedaranyam (Uzhavar Sandhai)",6,2026-03-02,2026-05-25,3250
 "repeated_price","Potato","Telangana","Gaddiannaram APMC",6,2026-04-13,2026-05-18,1200
 "repeated_price","Potato","Uttar Pradesh","Kushinagar APMC",6,2026-04-20,2026-11-23,1000
@@ -1677,6 +1677,7 @@
 "repeated_price","Potato","Tamil Nadu","Gandhigramam (Uzhavar Sandhai)",5,2026-04-13,2026-06-15,4000
 "repeated_price","Potato","Tamil Nadu","Sooramangalam (Uzhavar Sandhai)",5,2026-06-22,2026-10-12,5500
 "repeated_price","Potato","Tamil Nadu","Thiruchengodu RM",5,2026-09-28,2026-11-16,3250
+"repeated_price","Potato","Tamil Nadu","Ulundurpet RM",5,2026-09-21,2026-11-23,4000
 "repeated_price","Potato","Telangana","APMC PATANCHERU",5,2026-08-10,2026-09-07,1200
 "repeated_price","Potato","Uttar Pradesh","Bareilly APMC",5,2026-07-20,2026-08-17,500
 "repeated_price","Potato","Uttar Pradesh","Jahangirabad APMC",5,2026-11-09,2026-12-07,700
@@ -1791,7 +1792,6 @@
 "repeated_price","Tomato","Keralam","Aralamoodu Market",4,2026-11-30,2026-12-21,4000
 "repeated_price","Tomato","Keralam","Kanjirappally Market",4,2026-06-15,2026-12-21,5800
 "repeated_price","Tomato","Keralam","Kollengode Market",4,2026-08-17,2026-12-21,2200
-"repeated_price","Tomato","Keralam","North Paravur Market",4,2026-11-02,2026-12-21,3500
 "repeated_price","Tomato","Madhya Pradesh","Katni (F&V) APMC",4,2023-08-07,2026-12-14,450
 "repeated_price","Tomato","Maharashtra","APMC Jalgaon",4,2022-03-14,2026-03-02,700
 "repeated_price","Tomato","Maharashtra","APMC Shrirampur",4,2022-02-21,2026-12-21,1275
@@ -1901,6 +1901,7 @@
 "repeated_price","Tomato","Haryana","Sadhaura APMC",3,2022-02-14,2026-03-30,1200
 "repeated_price","Tomato","Kerala","Pattambi APMC",3,2025-05-05,2026-02-23,2200
 "repeated_price","Tomato","Keralam","Chalakudy Market",3,2026-06-01,2026-06-15,5500
+"repeated_price","Tomato","Keralam","North Paravur Market",3,2026-11-02,2026-11-16,3500
 "repeated_price","Tomato","Keralam","Perumbavoor Market",3,2026-12-07,2026-12-21,3500
 "repeated_price","Tomato","Keralam","Piravam Market",3,2026-08-31,2026-09-14,5000
 "repeated_price","Tomato","Keralam","Vandiperiyar Market",3,2026-08-03,2026-10-12,4500
@@ -2029,7 +2030,6 @@
 "repeated_price","Tomato","Odisha","Bargarh (Barapalli) APMC",2,2026-11-16,2026-11-23,3500
 "repeated_price","Tomato","Odisha","Rairakhol APMC",2,2026-02-23,2026-05-18,2000
 "repeated_price","Tomato","Punjab","Goraya APMC",2,2026-10-12,2026-11-09,2550
-"repeated_price","Tomato","Punjab","Ropar APMC",2,2026-07-27,2026-12-21,2800
 "repeated_price","Tomato","Punjab","Talwandi Sabo APMC",2,2026-02-23,2026-03-02,1100
 "repeated_price","Tomato","Rajasthan","Bayana APMC",2,2026-05-18,2026-08-03,1900
 "repeated_price","Tomato","Rajasthan","Bhilwara APMC",2,2025-01-20,2026-12-07,825
@@ -2064,6 +2064,7 @@
 "repeated_price","Onion","Keralam","Chavakkad Market",1,2026-06-15,2026-06-15,3000
 "repeated_price","Onion","Keralam","Kanjangadu Market",1,2026-04-20,2026-04-20,2200
 "repeated_price","Onion","Keralam","Kodungalloor Market",1,2026-05-25,2026-05-25,2400
+"repeated_price","Onion","Keralam","Kollengode Market",1,2026-12-21,2026-12-21,6300
 "repeated_price","Onion","Keralam","Kottakkal Market",1,2026-05-11,2026-05-11,1900
 "repeated_price","Onion","Keralam","Manjeri Market",1,2026-07-20,2026-07-20,3300
 "repeated_price","Onion","Keralam","Pampady Market",1,2026-05-25,2026-05-25,2000
@@ -2185,6 +2186,7 @@
 "repeated_price","Tomato","Punjab","Ahmedgarh APMC",1,2026-05-04,2026-05-04,1600
 "repeated_price","Tomato","Punjab","Bhucho APMC",1,2026-12-07,2026-12-07,2300
 "repeated_price","Tomato","Punjab","Machhiwara APMC",1,2026-06-08,2026-06-08,1200
+"repeated_price","Tomato","Punjab","Ropar APMC",1,2026-07-27,2026-07-27,3400
 "repeated_price","Tomato","Tamil Nadu","Ariyalur (Uzhavar Sandhai)",1,2026-09-21,2026-09-21,3250
 "repeated_price","Tomato","Tamil Nadu","Chinnamanur (Uzhavar Sandhai)",1,2026-08-03,2026-08-03,2000
 "repeated_price","Tomato","Tamil Nadu","Denkanikottai (Uzhavar Sandhai)",1,2026-07-13,2026-07-13,1750

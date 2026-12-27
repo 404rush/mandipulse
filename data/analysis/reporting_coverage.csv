@@ -1,0 +1,91 @@
+"commodity","state","markets_recent","markets_usual","share","markets_seen_year","last_report"
+"Onion","All India",976,995,0.9809,1434,2026-12-21
+"Onion","Andaman and Nicobar",0,0,,1,2026-08-31
+"Onion","Andhra Pradesh",2,1,2,2,2026-12-21
+"Onion","Assam",6,8,0.75,26,2026-12-21
+"Onion","Bihar",39,21,1.8571,64,2026-12-21
+"Onion","Chandigarh",1,1,1,2,2026-12-21
+"Onion","Chattisgarh",4,4,1,6,2026-12-21
+"Onion","Goa",1,1,1,1,2026-12-21
+"Onion","Gujarat",28,25,1.12,32,2026-12-21
+"Onion","Haryana",59,70,0.8429,81,2026-12-21
+"Onion","Himachal Pradesh",25,27,0.9259,30,2026-12-21
+"Onion","Jammu and Kashmir",6,6,1,12,2026-12-21
+"Onion","Karnataka",29,33,0.8788,52,2026-12-21
+"Onion","Kerala",0,56,0,67,2026-05-18
+"Onion","Keralam",64,64,1,70,2026-12-21
+"Onion","Madhya Pradesh",83,73,1.137,135,2026-12-21
+"Onion","Maharashtra",91,95,0.9579,119,2026-12-21
+"Onion","Manipur",5,4,1.25,5,2026-12-21
+"Onion","Meghalaya",1,1,1,5,2026-12-07
+"Onion","Nagaland",1,1,1,3,2026-12-07
+"Onion","NCT of Delhi",3,3,1,4,2026-12-21
+"Onion","Odisha",27,27,1,45,2026-12-21
+"Onion","Punjab",77,72,1.0694,96,2026-12-21
+"Onion","Rajasthan",32,30,1.0667,35,2026-12-21
+"Onion","Tamil Nadu",170,164,1.0366,191,2026-12-21
+"Onion","Telangana",16,11,1.4545,25,2026-12-21
+"Onion","Tripura",14,15,0.9333,19,2026-12-21
+"Onion","Uttar Pradesh",125,151,0.8278,227,2026-12-21
+"Onion","Uttarakhand",17,16,1.0625,20,2026-12-21
+"Onion","West Bengal",50,50,1,59,2026-12-21
+"Potato","All India",891,889,1.0022,1365,2026-12-21
+"Potato","Andhra Pradesh",1,1,1,1,2026-12-21
+"Potato","Arunachal Pradesh",0,0,,1,2026-06-15
+"Potato","Assam",9,11,0.8182,30,2026-12-21
+"Potato","Bihar",38,20,1.9,64,2026-12-21
+"Potato","Chandigarh",1,1,1,2,2026-12-21
+"Potato","Chattisgarh",5,5,1,7,2026-12-21
+"Potato","Goa",1,1,1,1,2026-12-21
+"Potato","Gujarat",23,23,1,28,2026-12-21
+"Potato","Haryana",61,64,0.9531,84,2026-12-21
+"Potato","Himachal Pradesh",25,25,1,30,2026-12-21
+"Potato","Jammu and Kashmir",6,6,1,12,2026-12-21
+"Potato","Karnataka",23,26,0.8846,46,2026-12-21
+"Potato","Kerala",0,44,0,64,2026-05-18
+"Potato","Keralam",55,57,0.9649,67,2026-12-21
+"Potato","Madhya Pradesh",58,44,1.3182,94,2026-12-21
+"Potato","Maharashtra",36,36,1,47,2026-12-21
+"Potato","Manipur",4,5,0.8,5,2026-12-21
+"Potato","Meghalaya",5,6,0.8333,13,2026-12-07
+"Potato","Nagaland",6,6,1,13,2026-12-21
+"Potato","NCT of Delhi",3,3,1,4,2026-12-21
+"Potato","Odisha",28,29,0.9655,46,2026-12-21
+"Potato","Punjab",75,75,1,103,2026-12-21
+"Potato","Rajasthan",30,28,1.0714,33,2026-12-21
+"Potato","Tamil Nadu",127,137,0.927,179,2026-12-21
+"Potato","Telangana",16,16,1,28,2026-12-21
+"Potato","Tripura",19,24,0.7917,30,2026-12-21
+"Potato","Uttar Pradesh",147,149,0.9866,236,2026-12-21
+"Potato","Uttarakhand",19,17,1.1176,21,2026-12-21
+"Potato","West Bengal",70,68,1.0294,76,2026-12-21
+"Tomato","All India",1010,1020,0.9902,1440,2026-12-21
+"Tomato","Andaman and Nicobar",1,0,,3,2026-12-14
+"Tomato","Andhra Pradesh",11,10,1.1,12,2026-12-21
+"Tomato","Arunachal Pradesh",0,0,,1,2026-06-01
+"Tomato","Assam",11,13,0.8462,32,2026-12-21
+"Tomato","Bihar",26,12,2.1667,53,2026-12-21
+"Tomato","Chandigarh",1,1,1,2,2026-12-21
+"Tomato","Chattisgarh",5,5,1,7,2026-12-21
+"Tomato","Gujarat",30,28,1.0714,34,2026-12-21
+"Tomato","Haryana",57,67,0.8507,77,2026-12-21
+"Tomato","Himachal Pradesh",28,29,0.9655,35,2026-12-21
+"Tomato","Jammu and Kashmir",6,6,1,12,2026-12-21
+"Tomato","Karnataka",29,34,0.8529,53,2026-12-21
+"Tomato","Kerala",0,61,0,78,2026-05-18
+"Tomato","Keralam",68,70,0.9714,80,2026-12-21
+"Tomato","Madhya Pradesh",61,43,1.4186,94,2026-12-21
+"Tomato","Maharashtra",47,48,0.9792,58,2026-12-21
+"Tomato","Meghalaya",4,5,0.8,11,2026-12-07
+"Tomato","Mizoram",0,0,,1,2026-06-15
+"Tomato","Nagaland",7,6,1.1667,11,2026-12-14
+"Tomato","NCT of Delhi",3,3,1,4,2026-12-21
+"Tomato","Odisha",90,74,1.2162,94,2026-12-21
+"Tomato","Punjab",73,74,0.9865,98,2026-12-21
+"Tomato","Rajasthan",28,27,1.037,32,2026-12-21
+"Tomato","Tamil Nadu",185,185,1,198,2026-12-21
+"Tomato","Telangana",26,25,1.04,35,2026-12-21
+"Tomato","Tripura",22,23,0.9565,31,2026-12-21
+"Tomato","Uttar Pradesh",129,135,0.9556,223,2026-12-21
+"Tomato","Uttarakhand",16,17,0.9412,20,2026-12-21
+"Tomato","West Bengal",46,41,1.122,51,2026-12-21
