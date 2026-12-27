@@ -1,0 +1,13 @@
+rule,value,meaning
+frozen_on,2026-12-27,Date the rules below were fixed; results after it are reported separately
+version,1.8.0,Package version at the freeze
+watch_z,1.5,z-score for watch (mp_detect_shocks watch)
+alert_z,2.25,z-score for alert (mp_detect_shocks alert)
+min_pct,0.15,Smallest distance from normal that can be flagged (mp_detect_shocks min_pct)
+seasonal_min_weeks,156,Weeks of history for a market's own seasonal pattern (mp_detect_shocks min_weeks)
+level_window,52,Weeks in the baseline level (mp_detect_shocks level_window)
+level_skip,4,Latest weeks left out of the baseline (mp_detect_shocks level_skip)
+forecast_model,blend,Model behind every published forecast (mp_forecast_latest model)
+forecast_horizons,1-4,Weeks ahead that are forecast
+refit_every,26,Weeks between refits in the backtest (mp_backtest refit_every)
+range_level,0.8,Forecast ranges are central 80% ranges from out-of-sample errors

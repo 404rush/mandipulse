@@ -103,6 +103,10 @@ list(
     forecast_breakdown,
     mp_accuracy_breakdown(backtest[backtest$origin >= as.Date("2019-01-01"), ], panel)
   ),
+  # Ranges for the gain, a small-sample test, and the gain year by year.
+  tar_target(forecast_gain, mp_gain_check(backtest, panel)),
+  # How much a patchy feed costs: accuracy by weeks reported.
+  tar_target(accuracy_by_reporting, mp_accuracy_by_reporting(backtest, weekly_prices)),
   tar_target(forecasts, mp_forecast_latest(weekly_prices, panel)),
 
   # Rain at the producing hubs (scripts/rain_update.R): the latest four
@@ -115,6 +119,10 @@ list(
 
   # How often past alerts held, from the real-time history
   tar_target(alert_record, mp_alert_record(price_shocks_rt, panel)),
+  # Rises found by a fixed rule, not chosen by hand, and whether the
+  # real-time alerts caught them.
+  tar_target(objective_events, mp_objective_events(weekly_prices)),
+  tar_target(objective_check, mp_objective_check(objective_events, price_shocks_rt, panel)),
 
   # The permanent log: this week's forecasts and alerts are appended (never
   # rewritten), then every logged forecast whose week has come is scored.
@@ -130,8 +138,14 @@ list(
   }, cue = tar_cue("always")),
   # Range calibration on 2019 onwards, in ordinary and crisis weeks.
   tar_target(calibration, mp_calibration(backtest, panel)),
+  # The live forecasts made after the rules were frozen.
+  tar_target(since_freeze, mp_since_freeze(forecast_record, forecast_accuracy, calibration)),
 
   tar_target(coverage, mp_panel_coverage(panel, live_prices, history_prices)),
+  # Do CEDA and data.gov.in agree where both have prices?
+  tar_target(source_check, mp_source_check(panel, history_prices, live_prices)),
+  # How many markets report, against usual.
+  tar_target(reporting_coverage, mp_reporting_coverage(india_weekly, india$info)),
   # What was left out, and why: impossible prices and repeated prices.
   tar_target(data_quality, mp_data_quality(live_prices, india_weekly, india$info)),
 
@@ -168,7 +182,14 @@ list(
       rain_transmission = rain_transmission,
       forecasts = forecasts,
       coverage = coverage,
-      data_quality = data_quality
+      data_quality = data_quality,
+      forecast_gain = forecast_gain,
+      accuracy_by_reporting = accuracy_by_reporting,
+      objective_events = objective_check$events,
+      objective_check = objective_check$summary,
+      since_freeze = since_freeze,
+      source_check = source_check,
+      reporting_coverage = reporting_coverage
     ), dir = "data/analysis"),
     format = "file"
   )

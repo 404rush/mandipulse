@@ -69,6 +69,7 @@ test_that("every output still renders when tables fail to load", {
             "market_latest", "market_forecast", "forecast_table", "forecast_note",
             "accuracy", "data_info", "market_links", "india_note", "india_states",
             "india_markets", "acc_calibration", "acc_markets", "acc_live", "acc_record",
+            "acc_freeze", "acc_objective",
             "np_note", "np_table")
   shiny::testServer(mp_app_server(src, ttl = 0), {
     session$setInputs(india_commodity = "Onion", india_state = "All states", india_flagged = TRUE)
@@ -181,6 +182,10 @@ test_that("the accuracy tab shows calibration, markets and the live record", {
     expect_match(cal, "Below range")
     expect_match(output$acc_markets, "Azadpur")
     expect_match(output$acc_live, "Scored")
+    expect_match(output$acc_freeze, "Backtest error")
+    obj <- output$acc_objective
+    expect_match(obj, "2019 to freeze")
+    expect_match(obj, "Caught at alert")
     rec <- output$acc_record
     expect_match(rec, "scored")
     expect_match(rec, "waiting")

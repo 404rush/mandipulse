@@ -54,6 +54,11 @@ rain_tx <- read_csv("rain_transmission")
 health_file <- "../data/health/status.csv"
 health <- if (file.exists(health_file)) utils::read.csv(health_file, stringsAsFactors = FALSE) else data.frame()
 loo <- read_csv("event_leave_one_out")
+objective <- read_csv("objective_check")
+gain <- read_csv("forecast_gain")
+since_freeze <- read_csv("since_freeze")
+source_check <- read_csv("source_check")
+reporting <- read_csv("reporting_coverage")
 quality <- read_csv("data_quality", c("first", "last"))
 
 # Names come from the data source. Escape HTML and Markdown so a name can
@@ -104,7 +109,7 @@ Latest data: week of **`r if (is.na(as_of)) "none yet" else fmt_date(as_of)`**.
 A market is on **watch** when its price is at least 1.5 robust standard
 deviations and 15% away from what is normal for that market at this time of
 year, and on **alert** at 2.25. How this works, and how often it caught past
-crises, is explained at the end.
+crises, is explained at the end. `r mandipulse::mp_alert_meaning()`
 
 These are wholesale modal prices at each mandi. A farmer gets less, after
 transport, commission, market fees and grading, and MandiPulse does not
@@ -514,6 +519,32 @@ if (nrow(low) > 0) {
       "across the gap between CEDA's archive and the live feed):",
       paste(paste0(low$market, " (", low$commodity, ")"), collapse = ", "), "\n\n")
 }
+if (nrow(reporting) > 0) {
+  ai <- reporting[reporting$state == "All India", ]
+  cat("Markets with a fresh price in the last four weeks, against the usual count over the ",
+      "past year: ", paste(sprintf("%s %d of %.0f", tolower(ai$commodity), ai$markets_recent,
+                                   ai$markets_usual), collapse = "; "),
+      ". Only markets that report to Agmarknet are counted.", sep = "")
+  quiet <- reporting[reporting$state != "All India" & reporting$markets_usual >= 10 &
+                       reporting$share < 0.5, ]
+  if (nrow(quiet) > 0) {
+    last <- if ("last_report" %in% names(quiet)) as.Date(quiet$last_report) else as.Date(rep(NA, nrow(quiet)))
+    cat(" Reporting far below usual: ",
+        paste(sprintf("%s %s (%d of %.0f%s)", safe(quiet$state), tolower(quiet$commodity),
+                      quiet$markets_recent, quiet$markets_usual,
+                      ifelse(quiet$markets_recent == 0 & !is.na(last),
+                             paste0(", last report in the week of ", fmt_date(last)), "")),
+              collapse = "; "), ".", sep = "")
+  }
+  cat("\n\n")
+}
+sc <- source_check[source_check$series_id %in% "All", ]
+if (nrow(sc) == 1) {
+  cat(sprintf(paste("History before November 2025 comes from CEDA, and after it from data.gov.in.",
+                    "Where both have the same market and week (%d weeks, 2022 to 2025), they are",
+                    "within 5%% of each other in %.0f%% of weeks.\n\n"),
+              sc$weeks, 100 * sc$within_5))
+}
 missing_live <- coverage[coverage$live_rows == 0, ]
 if (nrow(missing_live) > 0) {
   cat("No live rows matched for:", paste(missing_live$series_id, collapse = ", "),
@@ -594,6 +625,20 @@ if (nrow(breakdown) > 0) {
   ), align = "lrr"))
   cat("\n")
 }
+if (nrow(gain) > 0) {
+  a4 <- gain[gain$group_type == "all" & gain$h == 4, ]
+  yr <- gain[gain$group_type == "year" & gain$h == 4, ]
+  if (nrow(a4) == 1 && nrow(yr) > 0) {
+    sig <- !is.na(yr$dm_p_hln) & yr$dm_p_hln < 0.05 & yr$skill > 0
+    cat(sprintf(paste0("Four weeks ahead, the error reduction is %.0f%% with a 90%% range of %.0f%% to %.0f%% ",
+                       "(block bootstrap over weeks), and it stays significant with a small-sample ",
+                       "correction. Year by year it is significant in %d of %d years (%s); ",
+                       "it is not in %s.\n\n"),
+                100 * a4$skill, 100 * a4$low, 100 * a4$high, sum(sig), nrow(yr),
+                paste(yr$group[sig], collapse = ", "),
+                if (any(!sig)) paste(yr$group[!sig], collapse = ", ") else "none"))
+  }
+}
 ```
 
 ## Live record
@@ -601,7 +646,24 @@ if (nrow(breakdown) > 0) {
 Backtests can always be rerun with hindsight, so each week's forecasts and
 alerts are also written to a permanent log in the repository
 (`data/log/`), which is only ever appended to. Logged forecasts are scored
-here once their week has come.
+here once their week has come. The rules were frozen on
+`r fmt_date(mandipulse::mp_frozen_on())`; forecasts published after that
+date are the cleanest test, because they could not have shaped the rules.
+
+```{r freeze, results = "asis"}
+sf <- since_freeze[is.na(since_freeze$h), ]
+if (nrow(sf) == 1) {
+  if (sf$n_scored == 0 && sf$n_waiting == 0) {
+    cat("No forecast has been published since the freeze yet.\n\n")
+  } else if (sf$n_scored == 0) {
+    cat("Since the freeze: ", sf$n_waiting, " forecasts published, none scored yet.\n\n", sep = "")
+  } else {
+    cat(sprintf(paste("Since the freeze: %d forecasts scored, typical error %.1f%% against %.1f%%",
+                      "for \"no change\", %.0f%% inside their 80%% range.\n\n"),
+                sf$n_scored, 100 * sf$mape, 100 * sf$mape_naive, 100 * sf$coverage))
+  }
+}
+```
 
 ```{r live, results = "asis"}
 if (nrow(live_acc) == 0 || all(live_acc$scored == 0)) {
@@ -661,6 +723,25 @@ if (nrow(loo) > 0 && nrow(thresholds) > 0) {
     " on the list).\n", sep = ""
   )
 }
+spk <- objective[objective$definition %in% "spikes" & objective$set %in% "outside known crises", ]
+if (nrow(spk) > 0) {
+  g <- function(p, lv) spk[spk$period == p & spk$level == lv, ]
+  aw <- g("all periods", "watch"); aa <- g("all periods", "alert")
+  rw <- g("2019 to freeze", "watch"); ra <- g("2019 to freeze", "alert")
+  cat(
+    "\n**Spikes nobody picked.** The crises above were chosen by hand and used to set the ",
+    "thresholds. A fixed rule finds other spikes: a price at least 30% higher than four weeks ",
+    "earlier and at least 30% above the usual price for that month in the three years before. ",
+    "Of ", aw$scored, " such spikes outside the known crises since 2008, the alerts as they ",
+    "would have looked at the time reached watch within four weeks of the start in ",
+    round(100 * aw$caught), "% and alert in ", round(100 * aa$caught), "%",
+    if (nrow(rw) && nrow(ra)) paste0(" (", round(100 * rw$caught), "% and ", round(100 * ra$caught),
+                                     "% from 2019 on)") else "",
+    ". The method catches the large documented crises far better than smaller spikes.\n",
+    sep = ""
+  )
+}
+
 rec <- alert_record[alert_record$commodity == "All", ]
 if (nrow(rec) > 0) {
   sp <- rec[rec$direction == "spike", ]

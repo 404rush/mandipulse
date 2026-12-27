@@ -116,6 +116,7 @@ test_that("alerts list current signals and likely followers", {
     lag_weeks = 0L, pass_through = 0.71, follower_pct_vs_norm = 0.1
   )
   a <- mp_api_alerts(d)
+  expect_match(a$meaning, "not a confirmed shortage", fixed = TRUE)
   expect_true("onion_lasalgaon" %in% a$alerts$market)
   expect_equal(a$likely_to_follow$pass_through_pct, 71)
 })

@@ -1,6 +1,66 @@
 Changelog: all notable changes to Mandi Pulse, newest first. Dates are IST.
 Versions follow the `Version` field in `DESCRIPTION`.
 
+# mandipulse 1.8.0 (27 December 2026)
+
+Harder checks on what MandiPulse claims. The rules are frozen so that later
+results are a clean test, the alerts are scored on spikes nobody picked,
+and the forecast gain, the data sources and the data's coverage get their
+own checks. Some results are worse than the earlier ones, and the README
+and the new FAQ report them as they are.
+
+## Changed results
+
+* Alerts on spikes found by a fixed rule (see below): of 170 spikes outside
+  the 9 known crises since 2008, the real-time alerts reached watch for
+  43% and alert for 15% (31% and 9% from 2019 on), against 82% and 63% for
+  the known crises.
+* The 4-week forecast gain is 12% with a 90% range of 9% to 15%, still
+  significant with a small-sample correction. It is significant in 5 of 8
+  years (2020 to 2024); not in 2019, 2025 or 2026. One week ahead, the
+  blend was worse than "no change" in 2019 and 2026.
+* With daily highs added, the rain experiment shows heat makes onion
+  forecasts 2% to 5% worse, so neither rain nor heat is used in the
+  forecasts.
+
+## New
+
+* Frozen rules: `inst/extdata/frozen_rules.csv` records the thresholds,
+  seasonal-norm settings, forecast model, horizons, refit interval and
+  range level as of 27 December 2026; `mp_frozen_rules()` and
+  `mp_frozen_on()` read it. A test fails if a package default drifts from
+  it or the weekly pipeline overrides one.
+* `mp_since_freeze()`, written to `data/analysis/since_freeze.csv`: live
+  forecasts published after the freeze, scored against "no change", next
+  to the 2019 onwards backtest. Shown on the dashboard's Accuracy page and
+  in the bulletin.
+* `mp_objective_events()` and `mp_objective_check()`, written to
+  `objective_events.csv` and `objective_check.csv`: rises of 30% or more in
+  four weeks, and spikes (rises that end 30% or more above the usual price
+  for the month in the three years before), scored against the real-time
+  alerts by period (2008-2018, 2019 to the freeze, after the freeze), with
+  and without the known crises. Shown on the Accuracy page and in the
+  bulletin.
+* `mp_gain_check()`, written to `forecast_gain.csv`: block-bootstrap ranges
+  for the gain over "no change", the Diebold-Mariano test with the
+  Harvey-Leybourne-Newbold correction, and the gain by crop and by year.
+* `mp_accuracy_by_reporting()`, written to `accuracy_by_reporting.csv`:
+  backtest accuracy by how many of the last 13 weeks had a real price.
+  With 9 to 12, the 4-week error rises from 22.1% to 24.4%.
+* `mp_source_check()`, written to `source_check.csv`: CEDA against
+  data.gov.in on the 2,256 market-weeks both cover (2022 to 2025); 99% are
+  within 5%.
+* `mp_reporting_coverage()`, written to `reporting_coverage.csv`: markets
+  with a fresh price in the last four weeks against the usual count, by
+  crop and state, with the last report date. The bulletin lists states far
+  below usual; no Kerala market has reported since May 2026.
+* `mp_alert_meaning()`: "A watch or alert is a statistical warning: the
+  price is far from its usual level for this time of year. It is not a
+  confirmed shortage or crisis." Shown in every Telegram message, on the
+  dashboard, in the bulletin and in `GET /alerts` (`meaning`).
+* FAQ.md: answers on forecasting, data, testing and alerts, kept up to date
+  with each release.
+
 # mandipulse 1.7.0 (26 December 2026)
 
 Seven additions from the roadmap: a data-quality grade for every market, a

@@ -1,0 +1,6 @@
+"h","n_scored","n_waiting","mape","mape_naive","skill","coverage","backtest_mape","backtest_coverage"
+1,0,0,,,,,0.098,0.7914
+2,0,0,,,,,0.1487,0.7929
+3,0,0,,,,,0.1862,0.792
+4,0,0,,,,,0.2235,0.7913
+,0,0,,,,,,

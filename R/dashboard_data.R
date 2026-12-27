@@ -83,6 +83,8 @@ mp_load_dashboard <- function(source = mp_data_source(), ttl = 3600, retry = 60)
     record = get("forecast_record", c("logged_on", "origin", "target_week")),
     live_accuracy = get("live_accuracy"),
     stability = get("spillover_stability"),
+    since_freeze = get("since_freeze"),
+    objective = get("objective_check"),
     panel = mp_panel()
   )
   if (length(missing) && !is.null(hit) && !length(hit$missing)) {
@@ -149,7 +151,11 @@ mp_load_dashboard <- function(source = mp_data_source(), ttl = 3600, retry = 60)
   live_accuracy = c("h", "logged", "scored", "mape", "mape_naive", "coverage"),
   spillover_stability = c("commodity", "from", "to", "windows", "windows_linked", "share",
                           "in_latest", "pass_through_median", "pass_through_low",
-                          "pass_through_high", "stable")
+                          "pass_through_high", "stable"),
+  since_freeze = c("h", "n_scored", "n_waiting", "mape", "mape_naive", "skill", "coverage",
+                   "backtest_mape", "backtest_coverage"),
+  objective_check = c("definition", "set", "period", "level", "events", "scored", "caught",
+                      "median_weeks", "alarm_episodes", "alarm_share")
 )
 
 # Tables added in version 1.1.0. A data folder from before then lacks them,
@@ -157,4 +163,4 @@ mp_load_dashboard <- function(source = mp_data_source(), ttl = 3600, retry = 60)
 .dash_optional <- c("india_latest", "india_states", "event_thresholds",
                     "event_leave_one_out", "arrival_check", "forecast_accuracy_by_market",
                     "calibration", "forecast_record", "live_accuracy",
-                    "spillover_stability")
+                    "spillover_stability", "since_freeze", "objective_check")

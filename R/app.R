@@ -54,7 +54,9 @@ mp_app_ui <- function() {
       "This week",
       shiny::uiOutput("as_of"),
       shiny::uiOutput("crop_boxes"),
-      card("Markets outside their normal range", shiny::uiOutput("flagged")),
+      card("Markets outside their normal range",
+           shiny::p(class = "mp-muted", mp_alert_meaning()),
+           shiny::uiOutput("flagged")),
       card("Ripple watch: markets that may move next", shiny::uiOutput("ripple")),
       card(
         "Who leads whom",
@@ -115,6 +117,21 @@ mp_app_ui <- function() {
       card("Accuracy by market",
            shiny::radioButtons("acc_h", "Weeks ahead", 1:4, selected = 2, inline = TRUE),
            shiny::tableOutput("acc_markets")),
+      card("Since the rules were frozen",
+           shiny::p(class = "mp-muted",
+                    sprintf(paste("On %s the alert thresholds, seasonal norm and forecast model were",
+                                  "frozen. Forecasts published after that could not have shaped the",
+                                  "rules, so this is the cleanest test. The backtest columns show 2019",
+                                  "onwards for comparison."), format(mp_frozen_on(), "%d %B %Y"))),
+           shiny::tableOutput("acc_freeze")),
+      card("Price rises nobody picked",
+           shiny::p(class = "mp-muted",
+                    "Spikes found by a fixed rule: a price at least 30% higher than four weeks",
+                    "earlier and at least 30% above the usual price for that month in the three",
+                    "years before. Rises inside the 9 documented crises are left out, because",
+                    "those were used to set the thresholds. Caught: a watch or alert from four",
+                    "weeks before the rise starts to four weeks after."),
+           shiny::tableOutput("acc_objective")),
       card("Live record: every published forecast",
            shiny::p(class = "mp-muted",
                     "Each forecast is logged when it is published and never changed. Once its",
@@ -415,7 +432,7 @@ mp_app_server <- function(source = mp_data_source(), ttl = 3600) {
                "norm, their own or one borrowed from long-history markets of the same crop in",
                "their state. Every market reporting to Agmarknet is included, not just the panel.",
                "'Data' grades each market's reporting over the last year: A (regular, rarely",
-               "repeated), B or C (often missing or repeated).")
+               "repeated), B or C (often missing or repeated).", mp_alert_meaning())
     })
 
     output$india_map <- shiny::renderPlot({
@@ -494,6 +511,31 @@ mp_app_server <- function(source = mp_data_source(), ttl = 3600) {
                  Forecasts = a$n, `Typical error` = err(a$mape),
                  `Better than "no change" by` = err(a$skill), `In 80% range` = share(a$coverage),
                  check.names = FALSE)
+    })
+
+    output$acc_freeze <- shiny::renderTable({
+      f <- d()$since_freeze
+      shiny::validate(shiny::need(nrow(f) > 0, "Starts with the first weekly run after the freeze."))
+      data.frame(`Weeks ahead` = ifelse(is.na(f$h), "All", f$h), Scored = f$n_scored,
+                 Waiting = f$n_waiting, `Typical error` = err(f$mape),
+                 `"No change" error` = err(f$mape_naive), `In 80% range` = share(f$coverage),
+                 `Backtest error` = err(f$backtest_mape), `Backtest in range` = share(f$backtest_coverage),
+                 check.names = FALSE)
+    })
+
+    output$acc_objective <- shiny::renderTable({
+      o <- d()$objective
+      o <- o[o$definition %in% "spikes" & o$set %in% "outside known crises", ]
+      shiny::validate(shiny::need(nrow(o) > 0, "Not computed yet."))
+      per <- c("2008-2018", "2019 to freeze", "after freeze", "all periods")
+      rows <- lapply(per, function(p) {
+        w <- o[o$period == p & o$level == "watch", ]
+        a <- o[o$period == p & o$level == "alert", ]
+        if (nrow(w) == 0) return(NULL)
+        data.frame(Period = p, Spikes = w$scored, `Caught at watch` = share(w$caught),
+                   `Caught at alert` = share(a$caught), check.names = FALSE)
+      })
+      do.call(rbind, rows)
     })
 
     output$acc_live <- shiny::renderTable({

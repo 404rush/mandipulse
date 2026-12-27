@@ -158,6 +158,7 @@ mp_alert_messages <- function(new, panel, arrivals = NULL, ripple = NULL, record
               collapse = "; "), "."))
     }
   }
+  footer <- c(footer, mp_alert_meaning())
   if (length(links)) {
     footer <- c(footer, paste(sprintf('<a href="%s">%s</a>', esc(links), esc(names(links))),
                               collapse = " | "))
@@ -394,3 +395,15 @@ esc <- function(x) {
 }
 
 pct_text <- function(x) sprintf("%.0f%%", 100 * x)
+
+#' What an alert means
+#'
+#' One sentence shown wherever MandiPulse shows a watch or alert: in
+#' Telegram messages, the dashboard, the bulletin and the API.
+#'
+#' @return A character string.
+#' @export
+mp_alert_meaning <- function() {
+  paste("A watch or alert is a statistical warning: the price is far from its usual level",
+        "for this time of year. It is not a confirmed shortage or crisis.")
+}

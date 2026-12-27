@@ -171,7 +171,8 @@ mp_api_alerts <- function(d) {
     lag_weeks = r$lag_weeks,
     follower_pct_vs_normal = round(100 * r$follower_pct_vs_norm, 1)
   )
-  list(latest_week = format(d$as_of), alerts = current, likely_to_follow = likely)
+  list(latest_week = format(d$as_of), meaning = mp_alert_meaning(), alerts = current,
+       likely_to_follow = likely)
 }
 
 #' @rdname mp_api_handlers

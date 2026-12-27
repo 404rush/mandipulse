@@ -92,3 +92,63 @@ mp_forecast_record <- function(log, weekly) {
                ifelse(is.na(latest) | fc$target_week > latest, "waiting", "no price"))
   fc[order(fc$target_week, fc$series_id, decreasing = TRUE), ]
 }
+
+#' Are forecasts worse when a market has reported less?
+#'
+#' Splits the backtest forecasts by how many of the `window` weeks up to the
+#' forecast week had a real price (gap-filled weeks do not count), and
+#' scores each group against "no change". The blend falls back to simpler
+#' parts when recent data are missing, so this shows how much a patchy feed
+#' costs.
+#'
+#' @param bt Output of [mp_backtest()].
+#' @param weekly Output of [mp_weekly_series()] for the same series.
+#' @param model Model to judge.
+#' @param from First forecast origin to include.
+#' @param window Weeks to look back.
+#' @return One row per group and horizon: `reported` (`"all 13"`, `"9-12"`,
+#'   `"6-8"` or `"under 6"` for the default window), `h`, `n`, `mape`,
+#'   `mape_naive`, `skill` and `coverage` (share inside the 80% range).
+#' @export
+mp_accuracy_by_reporting <- function(bt, weekly, model = "blend", from = "2019-01-01",
+                                     window = 13) {
+  empty <- tibble::tibble(reported = character(), h = integer(), n = integer(),
+                          mape = numeric(), mape_naive = numeric(), skill = numeric(),
+                          coverage = numeric())
+  if (nrow(bt) == 0 || nrow(weekly) == 0) return(empty)
+  all <- comparable_cases(bt[bt$origin >= as.Date(from), ])
+  cc <- all[all$model == model, ]
+  if (nrow(cc) == 0) return(empty)
+  nv <- all[all$model == "naive", c("series_id", "origin", "h", "pred")]
+  names(nv)[4] <- "pred_naive"
+  cc <- dplyr::left_join(cc, nv, by = c("series_id", "origin", "h"))
+  real <- weekly[!(weekly$filled %in% TRUE) & !is.na(weekly$value), c("series_id", "week")]
+  real_key <- paste(real$series_id, real$week)
+  o <- unique(cc[c("series_id", "origin")])
+  o$n_real <- vapply(seq_len(nrow(o)), function(i) {
+    sum(paste(o$series_id[i], o$origin[i] - 7 * (0:(window - 1))) %in% real_key)
+  }, numeric(1))
+  cc$n_real <- o$n_real[match(paste(cc$series_id, cc$origin), paste(o$series_id, o$origin))]
+  lo <- floor(window * 0.75)
+  mid <- floor(window * 0.5)
+  cc$reported <- ifelse(cc$n_real >= window, paste("all", window),
+                 ifelse(cc$n_real >= lo, paste0(lo, "-", window - 1),
+                 ifelse(cc$n_real >= mid, paste0(mid, "-", lo - 1), paste("under", mid))))
+  err <- abs(cc$actual - cc$pred)
+  has_range <- all(c("lo", "hi") %in% names(cc))
+
+  out <- lapply(split(seq_len(nrow(cc)), list(cc$reported, cc$h), drop = TRUE), function(ix) {
+    x <- cc[ix, ]
+    tibble::tibble(
+      reported = x$reported[1], h = as.integer(x$h[1]), n = nrow(x),
+      mape = mean(abs(exp(x$pred - x$actual) - 1)),
+      mape_naive = mean(abs(exp(x$pred_naive - x$actual) - 1)),
+      skill = 1 - sum(err[ix]) / sum(x$naive_err),
+      coverage = if (has_range) mean(x$actual >= x$lo & x$actual <= x$hi) else NA_real_
+    )
+  })
+  out <- dplyr::bind_rows(out)
+  lv <- c(paste("all", window), paste0(lo, "-", window - 1), paste0(mid, "-", lo - 1),
+          paste("under", mid))
+  out[order(match(out$reported, lv), out$h), ]
+}

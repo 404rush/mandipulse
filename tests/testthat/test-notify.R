@@ -63,6 +63,7 @@ test_that("messages say which market, how far, why and the track record", {
                fixed = TRUE)
   expect_match(m, "of 41 past onion spike alerts, 73% were still above normal", fixed = TRUE)
   expect_match(m, "1 onion, 1 tomato markets on alert", fixed = TRUE)
+  expect_match(m, "not a confirmed shortage or crisis", fixed = TRUE)
   expect_match(m, "APMC &lt;Satana&gt;", fixed = TRUE)       # names from data are escaped
   expect_false(grepl("<Satana>", m, fixed = TRUE))
   expect_equal(attr(m, "series")[[1]]$series_id, "onion_azadpur")

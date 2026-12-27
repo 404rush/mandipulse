@@ -20,7 +20,7 @@ against what happened (see the live log).
 
 | # | Item | What it does | Needs |
 |---|---|---|---|
-| 7 | Drift check | Compare live-log errors over the last 12 weeks with the backtest; flag in the health check when they drift apart | A few months of scored live forecasts |
+| 7 | Drift check | Compare live-log errors over the last 12 weeks with the backtest; flag in the health check when they drift apart | A few months of forecasts scored since the freeze (`mp_since_freeze()`, since 1.8.0) |
 
 ## Needs users or a new data source
 

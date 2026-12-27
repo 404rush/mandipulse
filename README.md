@@ -20,7 +20,8 @@ an interactive Shiny dashboard and a REST API, packaged in one Docker image.
 
 **Read the latest bulletin: <https://404rush.github.io/mandipulse/>**  
 **Open the live dashboard: <https://404rush.shinyapps.io/mandipulse/>**  
-**Get alerts on Telegram: <https://t.me/mandipulseupdates>**
+**Get alerts on Telegram: <https://t.me/mandipulseupdates>**  
+**Questions about what MandiPulse can and cannot show: [FAQ.md](FAQ.md)**
 
 ## Status
 
@@ -37,9 +38,11 @@ an interactive Shiny dashboard and a REST API, packaged in one Docker image.
 | 9 | Closing known gaps: borrowed seasonal norms for short-history markets, daily health check, a reproduction workflow, rainfall at the producing hubs, a clear wholesale-only scope | Done (1.5.0) |
 | 10 | Net price at nearby mandis; an accuracy page with range calibration and the live forecast record | Done (1.6.0) |
 | 11 | A data-quality grade for every market, a map of India, why each forecast moved, which market links hold over time, heat at the hubs, rain traced to distant markets, government measures on the charts | Done (1.7.0) |
+| 12 | Harder checks: the rules frozen and scored apart from then on, alerts tested on spikes found by a fixed rule, ranges and year-by-year tests for the forecast gain, the two history sources compared, accuracy with patchy data, reporting coverage, and what an alert means stated everywhere; an FAQ | Done (1.8.0) |
 
 Every change is listed in [NEWS.md](NEWS.md), the changelog. Ideas accepted for later
-versions, and the ones turned down, are in [ROADMAP.md](ROADMAP.md).
+versions, and the ones turned down, are in [ROADMAP.md](ROADMAP.md). Common
+questions about its limits are answered in [FAQ.md](FAQ.md).
 
 ## How it works
 
@@ -207,6 +210,33 @@ The weekly pipeline recomputes these tables in `data/analysis/`. With these
 thresholds the 2023 tomato crisis raised an alert at four of the five tomato
 markets (all but Pune), the first at Azadpur two weeks after it began.
 
+**Spikes nobody picked.** The 9 crises were chosen by hand and in view
+while the thresholds were set, so catching them proves little.
+`mp_objective_events()` finds spikes with a rule fixed in advance: a
+market's price at least 30% higher than four weeks earlier, and at least
+30% above its median price for the same calendar month in the three years
+before (a new spike in the same market needs a 13-week break). The second
+condition was added after a first run on rises alone showed that 38% of
+them were prices recovering from a glut back to normal, which the method
+rightly ignores; both definitions are reported. `mp_objective_check()`
+scores the real-time alerts on these spikes: caught means a watch or alert
+from four weeks before the start to four weeks after. On the data of 26
+December 2026, for the 170 spikes outside the 9 known crises:
+
+| Period | Spikes | Caught at watch | Caught at alert |
+|---|---|---|---|
+| 2008-2018 | 80 | 56% | 21% |
+| 2019 to the freeze | 90 | 31% | 9% |
+| All | 170 | 43% | 15% |
+
+This is the weakest result in the project. The alert level catches 63% of
+the documented crises but only 15% of these smaller spikes, and both levels
+caught less from 2019 on. About 40% of watch and alert episodes start within
+four weeks of such a spike. The thresholds were set to keep false alarms
+near one every three years per market, and the frozen rules (below) are not
+changed after seeing this; a lower threshold would be a new rule with a new
+freeze date. Counting every 30% rise, recoveries included, alert catches 8%.
+
 **Do alerts last?** `mp_alert_record()` checks every alert in the real-time
 history 4 weeks later: 93% of 96 spike alerts still had prices at least 15%
 above the alert week's normal, though prices had usually eased (median
@@ -353,6 +383,38 @@ One week ahead it is small and not significant overall or for any single
 crop, so the 1-week forecast is, in effect, "no change": the blend's value
 is at 2 to 4 weeks.
 
+**Ranges and years.** `mp_gain_check()` adds three checks on the same
+forecasts: a 90% range for the gain from a moving-block bootstrap (8-week
+blocks of forecast weeks, so weeks that share errors are resampled
+together), the Diebold-Mariano test with the Harvey-Leybourne-Newbold
+small-sample correction, and the gain year by year. Four weeks ahead the
+gain is 12% (9% to 15%), and the corrected p-value is still below 0.001.
+One week ahead it is 2% (0% to 3%), p 0.11. Year by year:
+
+| Year | 1 week ahead | 4 weeks ahead |
+|---|---|---|
+| 2019 | -6% (p 0.01) | -1% (p 0.83) |
+| 2020 | +6% (p 0.01) | +15% (p < 0.001) |
+| 2021 | +6% (p 0.02) | +15% (p < 0.01) |
+| 2022 | +5% (p 0.01) | +15% (p < 0.001) |
+| 2023 | +5% (p 0.28) | +20% (p < 0.001) |
+| 2024 | +2% (p 0.56) | +14% (p < 0.01) |
+| 2025 | +1% (p 0.49) | +7% (p 0.17) |
+| 2026 | -6% (p 0.05) | +9% (p 0.14) |
+
+The 4-week gain is significant in 5 of the 8 years, 2020 to 2024. It is
+absent in 2019 and smaller and not significant in 2025 and 2026, and one
+week ahead the blend was worse than "no change" in 2019 and 2026. The 12%
+average leans on the middle years; whether it holds now is what the frozen
+live record will show.
+
+**Patchy data.** `mp_accuracy_by_reporting()` splits the same forecasts by
+how many of the 13 weeks up to the forecast had a real price. With all 13,
+the 4-week error is 22.1% against 26.2% for "no change" (a 13% gain); with
+9 to 12, it is 24.4% against 27.9% (9%). Fewer than 20 backtest forecasts
+had less data than that, too few to judge, because the backtest only
+scores weeks where every model could forecast.
+
 **The 80% ranges are too narrow in a crisis.** In ordinary weeks the
 blend's 80% ranges held the outcome about 80% of the time on 2019-2026
 data. In weeks inside the known crises they held it only 56% to 61% of the
@@ -414,11 +476,13 @@ should: it fits a rain correction to the blend's errors on origins up to
 2018 (rain anomalies over the last 4 and 12 weeks, ending the week before
 the origin; a city market uses the mean over its crop's producing hubs)
 and scores it on 2019 onwards against the plain blend, with a
-Diebold-Mariano test. Once the weekly file has daily highs, the 4-week heat
-anomaly is added as a third term. The result is written to
-`data/analysis/rain_experiment.csv`. On rain alone it shows no gain:
-errors change by 1% or less either way for every crop and horizon
-(slightly worse for tomato), so rain stays out of the forecasts.
+Diebold-Mariano test. Since the weekly file has daily highs (1.7.0), the
+4-week heat anomaly is added as a third term (`coef_heat`). The result is
+written to `data/analysis/rain_experiment.csv`. On rain alone it showed no
+gain: errors changed by 1% or less either way for every crop and horizon.
+With heat added it is worse: onion forecasts lose 2% to 5% (p < 0.01 at
+every horizon), potato gains under 1%, and tomato loses about 1%. So
+neither rain nor heat is used in the forecasts.
 
 **Rain at one hub, prices elsewhere.** `mp_rain_transmission()` asks a
 narrower question: does rain at a producing hub show up later in the
@@ -529,6 +593,47 @@ Paper 08/2024); MandiPulse has no data to estimate the share of the
 wholesale price. It can show the direction and timing of wholesale moves,
 not what a farmer will net or whether holding stock pays.
 
+**Which markets.** MandiPulse sees only markets that report to Agmarknet,
+and how many report changes from week to week. `mp_reporting_coverage()`
+counts, for each crop and state, the markets with a fresh price in the
+last four weeks against the usual count over the past year, and the
+bulletin lists states far below usual. On the data of 26 December 2026,
+976 onion, 891 potato and 1,010 tomato markets reported, against a usual
+995, 889 and 1,020. No Kerala market has appeared in the data.gov.in feed
+since the week of 18 May 2026, against about 60 per crop before. Markets
+that never report to Agmarknet are not counted anywhere, so these numbers
+cannot show how much of India's trade MandiPulse misses.
+
+**Two history sources.** A panel market's history comes from CEDA up to
+October 2025 and from data.gov.in after it. `mp_source_check()` builds a
+weekly series from each source alone and compares them where both have the
+same market and week: 2,256 weeks in 2022 to 2025. They are within 5% of
+each other in 99% of those weeks (the median gap is zero) and their 4-week
+changes correlate at 0.999, which is expected, as both come from Agmarknet.
+The switch of source is not a break in the series.
+
+**What an alert means.** A watch or alert is a statistical warning: the
+price is far from its usual level for this time of year. It is not a
+confirmed shortage or crisis. This sentence (`mp_alert_meaning()`) is shown
+in every Telegram message, on the dashboard, in the bulletin and in the
+API's `/alerts`.
+
+### Frozen rules
+
+Every number above was produced after looking at the same history, and
+each release has looked at 2019 onwards again, so the 2019 test period is
+no longer unseen. On 27 December 2026 (version 1.8.0) the rules were frozen
+in `inst/extdata/frozen_rules.csv`: the watch and alert thresholds, the
+15% minimum distance, the seasonal norm's settings, the blend model, the
+horizons, the refit interval and the 80% ranges. A test fails if any
+package default drifts from that file or the weekly pipeline overrides one,
+so a change to a rule has to come with a new freeze date. Everything
+published after the freeze is scored apart from what came before:
+`mp_since_freeze()` for the live forecasts, by the date each was
+published, and the "after freeze" rows of `mp_objective_check()` for spikes.
+The dashboard's Accuracy page and the bulletin show both. Until a few
+hundred forecasts are scored, they say little.
+
 ### Live record
 
 A backtest can always be rerun with hindsight; a record written at the
@@ -570,8 +675,9 @@ After each weekly run, `scripts/notify_telegram.R` sends a message for every
 market that went on alert that week (on alert now, not the week before, by
 the log). Each one says which market, how far from normal and how
 confident, why where the data shows it (arrivals below normal, a leading
-market already moving), how often past alerts for that crop held, and how
-many markets across India are on alert. Nothing is sent in a quiet week.
+market already moving), how often past alerts for that crop held, how
+many markets across India are on alert, and that an alert is a
+statistical warning, not a confirmed shortage. Nothing is sent in a quiet week.
 See *Setup* to turn it on.
 
 The sender is built for the ways a bot can fail:
@@ -646,7 +752,7 @@ JSON, with interactive documentation at `/__docs__/`:
 | `GET /health` | Status, latest data week, data source, any tables that failed to load |
 | `GET /markets` | The markets tracked, with location and latest signal |
 | `GET /latest?commodity=onion` | Latest price per market against its seasonal norm |
-| `GET /alerts` | Markets on watch or alert, and markets likely to follow |
+| `GET /alerts` | Markets on watch or alert, markets likely to follow, and what an alert means |
 | `GET /forecast?market=tomato_azadpur` | Forecasts 1 to 4 weeks ahead with 80% ranges, and why each moved |
 | `GET /series?market=onion_lasalgaon&weeks=52` | Recent weekly prices, norm and signals |
 | `GET /leaders?commodity=tomato` | Which markets lead which |
@@ -676,7 +782,7 @@ With Docker (the image is built, smoke-tested and published by the
 
 ```sh
 docker run -p 3838:3838 ghcr.io/404rush/mandipulse        # dashboard: http://localhost:3838
-# pin a release instead of the latest build: ghcr.io/404rush/mandipulse:1.7.0
+# pin a release instead of the latest build: ghcr.io/404rush/mandipulse:1.8.0
 docker run -p 8000:8000 ghcr.io/404rush/mandipulse api    # API: http://localhost:8000/__docs__/
 docker compose up                                         # both
 ```
@@ -787,7 +893,11 @@ effect (found) and one without (no gain). Heat anomalies are tested on a
 planted hot month, rain transmission on a planted four-week effect at a
 distant market, link stability on a lead that holds and one that stops,
 and the forecast breakdown by checking that its parts add up to the
-forecast. The API handlers are tested on trimmed copies of real output
+forecast. A test checks that the package defaults match the frozen rules.
+The fixed-rule spikes are tested on a planted spike and a planted recovery,
+the gain check on a planted gain and on none (its range must then cover
+zero), the source comparison on two sources that differ in one known week,
+and the reporting count on markets that go quiet. The API handlers are tested on trimmed copies of real output
 tables, and one test starts the API as a real web server and calls it over
 HTTP. The dashboard's server logic is tested with `shiny::testServer()`.
 
@@ -803,12 +913,17 @@ R/                  package functions
   quality.R           data-quality grade per market
   places.R            district locations of markets, distances
   netprice.R          net price at nearby mandis
-  accuracy.R          range calibration, the forecast record
+  accuracy.R          range calibration, the forecast record, accuracy by
+                      weeks reported
+  freeze.R            the frozen rules, scoring since the freeze
+  events.R            spikes found by a fixed rule, and alerts scored on them
+  sources.R           CEDA against data.gov.in
+  reporting.R         markets reporting against usual
   rain.R              rain and heat at the producing hubs, rain experiment,
                       rain at distant markets
   health.R            health check of data and pages
   spillover.R         who leads whom, which links hold, ripple watch
-  forecast.R          forecast models and walk-forward backtest
+  forecast.R          forecast models, walk-forward backtest, gain checks
   india.R             every market in India
   validation.R        out-of-sample threshold check, arrivals as a warning
   log.R notify.R      permanent forecast log, alert record, Telegram alerts
@@ -823,7 +938,8 @@ scripts/            history downloads, Telegram alerts, rain update,
 reports/            Quarto bulletin
 inst/app/www/       dashboard assets
 inst/extdata/       market panel, crisis list, rain hubs, district points
-                    and aliases, state outlines, government measures
+                    and aliases, state outlines, government measures,
+                    frozen rules
 data-raw/           how the district points and state outline files were
                     built
 Dockerfile docker/  container image and its entrypoint
@@ -841,6 +957,8 @@ data/health/        latest health check and its history
                     reproduction, Telegram test, Docker build and
                     publish, dashboard deploy
 NEWS.md             changelog
+ROADMAP.md          ideas for later versions
+FAQ.md              questions about limits and how far to trust the results
 ```
 
 ## Data and credits

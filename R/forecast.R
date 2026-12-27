@@ -176,9 +176,83 @@ mp_accuracy_breakdown <- function(bt, panel, model = "blend") {
   dplyr::bind_rows(rows)
 }
 
+#' Is the forecast gain real? Ranges, a small-sample test and year by year
+#'
+#' [mp_accuracy_breakdown()] gives one number and one p-value per group.
+#' This adds three checks on the same backtest forecasts:
+#'
+#' * `low` and `high`: a 90% range for the gain (`skill`, 1 minus the ratio
+#'   of mean absolute log errors against "no change") from a moving-block
+#'   bootstrap over forecast weeks, so that weeks close together, which
+#'   share errors, are resampled together.
+#' * `dm_p_hln`: the Diebold-Mariano p-value with the Harvey, Leybourne and
+#'   Newbold (1997) correction for small samples and a t distribution. It
+#'   is larger than `dm_p` when there are few weeks.
+#' * Rows for each calendar year of forecast origins (`group_type` "year"),
+#'   so a gain that comes from one or two years shows up.
+#'
+#' @param bt Output of [mp_backtest()].
+#' @param panel Output of [mp_load_panel()].
+#' @param model Model to compare with "no change".
+#' @param from First forecast origin to include.
+#' @param reps Bootstrap resamples.
+#' @param block Weeks in each bootstrap block.
+#' @param seed Random seed, so the ranges can be reproduced.
+#' @return One row per group and horizon: `group_type` (all, crop or year),
+#'   `group`, `h`, `weeks`, `n`, `skill`, `low`, `high`, `dm_p` and
+#'   `dm_p_hln`.
+#' @export
+mp_gain_check <- function(bt, panel, model = "blend", from = "2019-01-01", reps = 2000,
+                          block = 8, seed = 1) {
+  empty <- tibble::tibble(group_type = character(), group = character(), h = integer(),
+                          weeks = integer(), n = integer(), skill = numeric(), low = numeric(),
+                          high = numeric(), dm_p = numeric(), dm_p_hln = numeric())
+  if (nrow(bt) == 0) return(empty)
+  all <- comparable_cases(bt[bt$origin >= as.Date(from), ])
+  cc <- all[all$model == model, ]
+  if (nrow(cc) == 0) return(empty)
+  cc$err <- abs(cc$actual - cc$pred)
+  cc$crop <- panel$commodity[match(cc$series_id, panel$series_id)]
+  cc$year <- format(cc$origin, "%Y")
+  groups <- list(all = rep("All", nrow(cc)), crop = cc$crop, year = cc$year)
+  set.seed(seed)
+  rows <- list()
+  for (gt in names(groups)) {
+    for (g in sort(unique(groups[[gt]]))) {
+      for (h in sort(unique(cc$h))) {
+        x <- cc[groups[[gt]] == g & cc$h == h, ]
+        if (nrow(x) < 30) next
+        wk <- x |>
+          dplyr::group_by(.data$origin) |>
+          dplyr::summarise(e = sum(.data$err), nv = sum(.data$naive_err), .groups = "drop") |>
+          dplyr::arrange(.data$origin)
+        nw <- nrow(wk)
+        boot <- if (nw >= 2 * block) {
+          starts <- seq_len(nw - block + 1)
+          k <- ceiling(nw / block)
+          vapply(seq_len(reps), function(r) {
+            ix <- as.vector(outer(0:(block - 1), sample(starts, k, replace = TRUE), "+"))[1:nw]
+            1 - sum(wk$e[ix]) / sum(wk$nv[ix])
+          }, numeric(1))
+        } else numeric()
+        rows[[length(rows) + 1]] <- tibble::tibble(
+          group_type = gt, group = g, h = as.integer(h), weeks = nw, n = nrow(x),
+          skill = 1 - sum(x$err) / sum(x$naive_err),
+          low = if (length(boot)) stats::quantile(boot, 0.05, names = FALSE) else NA_real_,
+          high = if (length(boot)) stats::quantile(boot, 0.95, names = FALSE) else NA_real_,
+          dm_p = dm_test(x$naive_err - x$err, x$origin, h),
+          dm_p_hln = dm_test(x$naive_err - x$err, x$origin, h, hln = TRUE)
+        )
+      }
+    }
+  }
+  dplyr::bind_rows(rows)
+}
+
 # Diebold-Mariano p-value for a loss difference, averaged within origin
-# weeks, with a Newey-West variance of h - 1 lags.
-dm_test <- function(loss_diff, origin, h) {
+# weeks, with a Newey-West variance of h - 1 lags. With `hln = TRUE`, the
+# Harvey-Leybourne-Newbold small-sample correction and a t distribution.
+dm_test <- function(loss_diff, origin, h, hln = FALSE) {
   d <- tapply(loss_diff, origin, mean)
   n <- length(d)
   if (n < 10) return(NA_real_)
@@ -187,7 +261,10 @@ dm_test <- function(loss_diff, origin, h) {
   lags <- seq_len(max(0, h - 1))
   v <- (gamma(0) + 2 * sum(vapply(lags, function(k) (1 - k / h) * gamma(k), numeric(1)))) / n
   if (!is.finite(v) || v <= 0) return(NA_real_)
-  2 * stats::pnorm(-abs(dbar / sqrt(v)))
+  stat <- dbar / sqrt(v)
+  if (!hln) return(2 * stats::pnorm(-abs(stat)))
+  adj <- sqrt((n + 1 - 2 * h + h * (h - 1) / n) / n)
+  2 * stats::pt(-abs(stat * adj), df = n - 1)
 }
 
 # Interval score for central 80% intervals (Gneiting and Raftery, 2007):
