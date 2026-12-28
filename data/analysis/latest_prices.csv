@@ -1,14 +1,14 @@
 "series_id","commodity","role","market","week","value","n_days","filled","implausible","repeated","norm_value","lower","upper","pct_vs_norm","z","signal","direction","run_weeks","confidence","baseline_age_weeks","sigma","status","norm_source","weeks_since_data","as_of"
 "onion_pimpalgaon","Onion","producer","Pimpalgaon Baswant",2026-12-21,1625,6,FALSE,FALSE,FALSE,2508.089,1086.5345,5789.5173,-0.3521,-0.7782,"normal",,0,"high",0,0.5577,"ok","own",0,2026-12-21
 "onion_lasalgaon","Onion","producer","Lasalgaon",2026-12-21,1700,5,FALSE,FALSE,FALSE,2185.4657,1034.7735,4615.7541,-0.2221,-0.504,"normal",,0,"high",0,0.4984,"ok","own",0,2026-12-21
-"onion_azadpur","Onion","consumer","Azadpur",2026-12-21,1938,5,FALSE,FALSE,FALSE,1684.3165,886.3368,3200.7267,0.1506,0.3278,"normal",,0,"high",0,0.428,"ok","own",0,2026-12-21
+"onion_azadpur","Onion","consumer","Azadpur",2026-12-21,1938,6,FALSE,FALSE,FALSE,1684.3165,886.3368,3200.7267,0.1506,0.3278,"normal",,0,"high",0,0.428,"ok","own",0,2026-12-21
 "onion_bangalore","Onion","consumer","Bangalore",2026-12-21,2200,4,FALSE,FALSE,FALSE,2026.6741,1053.8927,3897.3679,0.0855,0.1882,"normal",,0,"high",0,0.4359,"ok","own",0,2026-12-21
-"potato_azadpur","Potato","consumer","Azadpur",2026-12-21,963,5,FALSE,FALSE,FALSE,576.6246,346.9219,958.4172,0.6701,1.5141,"watch","spike",1,"high",0,0.3387,"ok","own",0,2026-12-21
-"potato_farukhabad","Potato","producer","Farukhabad",2026-12-21,732.92,6,FALSE,FALSE,FALSE,384.5839,192.0326,770.2066,0.9057,1.3928,"normal",,0,"high",0,0.463,"ok","own",0,2026-12-21
-"potato_agra","Potato","producer","Agra",2026-12-21,508.85,5,FALSE,FALSE,FALSE,393.3913,199.5889,775.3774,0.2935,0.5689,"normal",,0,"high",0,0.4524,"ok","own",0,2026-12-21
-"potato_burdwan","Potato","producer","Burdwan",2026-12-21,1140,4,FALSE,FALSE,FALSE,886.9013,441.5443,1781.461,0.2854,0.5399,"normal",,0,"high",0,0.465,"ok","own",0,2026-12-21
-"tomato_kolar","Tomato","producer","Kolar",2026-12-21,695,4,FALSE,FALSE,FALSE,1026.4088,444.3686,2370.8135,-0.3229,-0.6986,"normal",,0,"high",0,0.5581,"ok","own",0,2026-12-21
-"tomato_azadpur","Tomato","consumer","Azadpur",2026-12-21,1879,5,FALSE,FALSE,FALSE,1358.6573,671.9509,2747.1496,0.383,0.6908,"normal",,0,"high",0,0.4694,"ok","own",0,2026-12-21
-"tomato_pune","Tomato","producer","Pune",2026-12-21,1300,5,FALSE,FALSE,FALSE,1733.5566,771.3364,3896.1191,-0.2501,-0.5331,"normal",,0,"high",0,0.5399,"ok","own",0,2026-12-21
+"potato_farukhabad","Potato","producer","Farukhabad",2026-12-21,756.64,7,FALSE,FALSE,FALSE,384.584,192.0326,770.2066,0.9674,1.4616,"normal",,0,"high",0,0.463,"ok","own",0,2026-12-21
+"potato_azadpur","Potato","consumer","Azadpur",2026-12-21,831.5,6,FALSE,FALSE,FALSE,576.6246,346.9219,958.4172,0.442,1.0806,"normal",,0,"high",0,0.3387,"ok","own",0,2026-12-21
+"potato_agra","Potato","producer","Agra",2026-12-21,504.425,6,FALSE,FALSE,FALSE,393.3913,199.8655,774.3043,0.2822,0.5507,"normal",,0,"high",0,0.4514,"ok","own",0,2026-12-21
+"potato_burdwan","Potato","producer","Burdwan",2026-12-21,1140,5,FALSE,FALSE,FALSE,886.9013,441.5443,1781.461,0.2854,0.5399,"normal",,0,"high",0,0.465,"ok","own",0,2026-12-21
+"tomato_kolar","Tomato","producer","Kolar",2026-12-21,660,5,FALSE,FALSE,FALSE,1026.956,443.8631,2376.0444,-0.3573,-0.7906,"normal",,0,"high",0,0.5592,"ok","own",0,2026-12-21
+"tomato_azadpur","Tomato","consumer","Azadpur",2026-12-21,1879,6,FALSE,FALSE,FALSE,1358.6573,671.9509,2747.1496,0.383,0.6908,"normal",,0,"high",0,0.4694,"ok","own",0,2026-12-21
+"tomato_pune","Tomato","producer","Pune",2026-12-21,1300,6,FALSE,FALSE,FALSE,1733.5566,771.3364,3896.1191,-0.2501,-0.5331,"normal",,0,"high",0,0.5399,"ok","own",0,2026-12-21
 "tomato_bangalore","Tomato","consumer","Bangalore",2026-12-21,2400,3,FALSE,FALSE,FALSE,1777.6598,619.4527,5101.3978,0.3501,0.4271,"normal",,0,"low",0,0.7028,"ok","own",0,2026-12-21
-"tomato_madanapalli","Tomato","producer","Madanapalli",2026-12-21,1350,6,FALSE,FALSE,FALSE,1642.4984,629.3322,4286.7677,-0.1781,-0.3066,"normal",,0,"high",0,0.6395,"ok","own",0,2026-12-21
+"tomato_madanapalli","Tomato","producer","Madanapalli",2026-12-21,1300,7,FALSE,FALSE,FALSE,1642.4984,629.3322,4286.7677,-0.2085,-0.3657,"normal",,0,"high",0,0.6395,"ok","own",0,2026-12-21

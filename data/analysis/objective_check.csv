@@ -1,33 +1,33 @@
 "definition","set","period","level","events","scored","caught","median_weeks","alarm_episodes","alarm_share"
-"all rises","all","all periods","watch",502,430,0.2721,,230,0.5304
+"all rises","all","all periods","watch",502,430,0.2721,,229,0.5328
 "all rises","all","all periods","alert",502,430,0.107,0,98,0.4898
 "all rises","all","2008-2018","watch",286,214,0.3224,,141,0.5106
 "all rises","all","2008-2018","alert",286,214,0.1308,0,67,0.403
-"all rises","all","2019 to freeze","watch",216,216,0.2222,,89,0.5618
+"all rises","all","2019 to freeze","watch",216,216,0.2222,,88,0.5682
 "all rises","all","2019 to freeze","alert",216,216,0.0833,1,31,0.6774
 "all rises","all","after freeze","watch",0,0,,,0,
 "all rises","all","after freeze","alert",0,0,,,0,
-"all rises","outside known crises","all periods","watch",481,409,0.2396,,190,0.5474
+"all rises","outside known crises","all periods","watch",481,409,0.2396,,189,0.5503
 "all rises","outside known crises","all periods","alert",481,409,0.0758,0,68,0.4853
 "all rises","outside known crises","2008-2018","watch",278,206,0.301,,125,0.528
 "all rises","outside known crises","2008-2018","alert",278,206,0.1117,0,54,0.4259
-"all rises","outside known crises","2019 to freeze","watch",203,203,0.1773,,65,0.5846
+"all rises","outside known crises","2019 to freeze","watch",203,203,0.1773,,64,0.5938
 "all rises","outside known crises","2019 to freeze","alert",203,203,0.0394,0.5,14,0.7143
 "all rises","outside known crises","after freeze","watch",0,0,,,0,
 "all rises","outside known crises","after freeze","alert",0,0,,,0,
-"spikes","all","all periods","watch",212,187,0.4759,,230,0.4043
+"spikes","all","all periods","watch",212,187,0.4759,,229,0.4061
 "spikes","all","all periods","alert",212,187,0.2086,0,98,0.4184
 "spikes","all","2008-2018","watch",111,86,0.593,,141,0.3759
 "spikes","all","2008-2018","alert",111,86,0.2558,-1,67,0.3134
-"spikes","all","2019 to freeze","watch",101,101,0.3762,,89,0.4494
+"spikes","all","2019 to freeze","watch",101,101,0.3762,,88,0.4545
 "spikes","all","2019 to freeze","alert",101,101,0.1683,1,31,0.6452
 "spikes","all","after freeze","watch",0,0,,,0,
 "spikes","all","after freeze","alert",0,0,,,0,
-"spikes","outside known crises","all periods","watch",195,170,0.4294,,190,0.4263
+"spikes","outside known crises","all periods","watch",195,170,0.4294,,189,0.4286
 "spikes","outside known crises","all periods","alert",195,170,0.1471,0,68,0.3971
 "spikes","outside known crises","2008-2018","watch",105,80,0.5625,,125,0.4
 "spikes","outside known crises","2008-2018","alert",105,80,0.2125,0,54,0.3148
-"spikes","outside known crises","2019 to freeze","watch",90,90,0.3111,,65,0.4769
+"spikes","outside known crises","2019 to freeze","watch",90,90,0.3111,,64,0.4844
 "spikes","outside known crises","2019 to freeze","alert",90,90,0.0889,0.5,14,0.7143
 "spikes","outside known crises","after freeze","watch",0,0,,,0,
 "spikes","outside known crises","after freeze","alert",0,0,,,0,
